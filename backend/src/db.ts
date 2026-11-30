@@ -31,6 +31,12 @@ export interface SleepRow {
   sleep_type: SleepType | null;
 }
 
+export interface SleepTrainingDayRow {
+  date: string;
+  sleep_hours: number;
+  has_training: number;
+}
+
 export interface NewSleep {
   userId: string;
   sleepDate: string;
@@ -271,6 +277,34 @@ export function listSleep(db: DatabaseSync, userId: string): SleepRow[] {
        ORDER BY sleep_date DESC, id DESC`
     )
     .all(userId) as unknown as SleepRow[];
+}
+
+export function listSleepTrainingDays(db: DatabaseSync, userId: string): SleepTrainingDayRow[] {
+  return db.prepare(`
+    WITH dates AS (
+      SELECT sleep_date AS date FROM sleep_records WHERE user_id = ?
+      UNION
+      SELECT activity_date AS date FROM activities WHERE user_id = ?
+    ),
+    sleep_by_day AS (
+      SELECT sleep_date AS date, SUM(hours_slept) AS sleep_hours
+      FROM sleep_records
+      WHERE user_id = ?
+      GROUP BY sleep_date
+    ),
+    training_by_day AS (
+      SELECT activity_date AS date
+      FROM activities
+      WHERE user_id = ?
+      GROUP BY activity_date
+    )
+    SELECT dates.date, COALESCE(sleep_by_day.sleep_hours, 0) AS sleep_hours,
+      CASE WHEN training_by_day.date IS NULL THEN 0 ELSE 1 END AS has_training
+    FROM dates
+    LEFT JOIN sleep_by_day ON sleep_by_day.date = dates.date
+    LEFT JOIN training_by_day ON training_by_day.date = dates.date
+    ORDER BY dates.date ASC
+  `).all(userId, userId, userId, userId) as unknown as SleepTrainingDayRow[];
 }
 
 export function findSleep(db: DatabaseSync, id: number, userId: string): SleepRow | undefined {
