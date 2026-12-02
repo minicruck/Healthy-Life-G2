@@ -1,5 +1,6 @@
 import type { Activity } from '../types/activity'
 import type { SleepRecord } from '../types/sleep'
+import type { SleepTrainingDay } from '../types/sleepTraining'
 import type { WaterEntry } from '../types/water'
 import { isRealCalendarDate } from './activityValidation'
 import { subtractCalendarDays } from './sleepStatistics'
@@ -57,6 +58,58 @@ export interface HabitStatisticsSummary {
   habits: HabitProgress[]
   /** Suma de registros de los tres hábitos dentro del período. */
   records: number
+}
+
+export interface HabitEvolutionInput {
+  activities: readonly Activity[]
+  sleep: readonly SleepRecord[]
+  water: readonly WaterEntry[]
+  today: string
+  period: StatisticsPeriod
+}
+
+export interface ActivityEvolutionPoint {
+  date: string
+  /** 1 si hubo al menos una actividad en esa fecha; 0 en caso contrario. */
+  activeDay: 0 | 1
+  sessions: number
+}
+
+export interface SleepEvolutionPoint {
+  date: string
+  totalHours: number
+  records: number
+}
+
+export interface WaterEvolutionPoint {
+  date: string
+  totalLiters: number
+  totalMl: number
+  records: number
+}
+
+export interface HabitEvolutionSummary {
+  fromDate: string
+  toDate: string
+  days: number
+  activity: {
+    activeDays: number
+    sessions: number
+    points: ActivityEvolutionPoint[]
+  }
+  sleep: {
+    totalHours: number
+    daysWithRecords: number
+    records: number
+    points: SleepEvolutionPoint[]
+  }
+  water: {
+    totalLiters: number
+    daysWithRecords: number
+    records: number
+    points: WaterEvolutionPoint[]
+  }
+  sleepTraining: SleepTrainingDay[]
 }
 
 function assertCalendarDate(value: string): void {
@@ -170,6 +223,178 @@ export function summarizeHabitProgress(
         waterRecords.length,
       ),
     ],
+  }
+}
+
+function roundTwoDecimals(value: number): number {
+  return Math.round(value * 100) / 100
+}
+
+function summarizeActivityEvolution(
+  activities: readonly Activity[],
+  today: string,
+  days: number,
+  within: (date: string) => boolean,
+): {
+  activeDays: number
+  sessions: number
+  points: ActivityEvolutionPoint[]
+  sessionsByDate: Map<string, number>
+} {
+  const inPeriod = activities.filter((record) => within(record.activityDate))
+  const sessionsByDate = new Map<string, number>()
+  for (const record of inPeriod) {
+    sessionsByDate.set(
+      record.activityDate,
+      (sessionsByDate.get(record.activityDate) ?? 0) + 1,
+    )
+  }
+  if (inPeriod.length === 0) {
+    return { activeDays: 0, sessions: 0, points: [], sessionsByDate }
+  }
+
+  const points: ActivityEvolutionPoint[] = []
+  for (let offset = days - 1; offset >= 0; offset -= 1) {
+    const date = subtractCalendarDays(today, offset)
+    const sessions = sessionsByDate.get(date) ?? 0
+    points.push({ date, activeDay: sessions > 0 ? 1 : 0, sessions })
+  }
+  return {
+    activeDays: sessionsByDate.size,
+    sessions: inPeriod.length,
+    points,
+    sessionsByDate,
+  }
+}
+
+function summarizeSleepEvolution(
+  sleep: readonly SleepRecord[],
+  within: (date: string) => boolean,
+): {
+  totalHours: number
+  daysWithRecords: number
+  records: number
+  points: SleepEvolutionPoint[]
+  hoursByDate: Map<string, number>
+} {
+  const inPeriod = sleep.filter((record) => within(record.sleepDate))
+  const grouped = new Map<string, { totalHours: number; records: number }>()
+  for (const record of inPeriod) {
+    const current = grouped.get(record.sleepDate) ?? {
+      totalHours: 0,
+      records: 0,
+    }
+    current.totalHours += record.hoursSlept
+    current.records += 1
+    grouped.set(record.sleepDate, current)
+  }
+
+  const dates = Array.from(grouped.keys()).sort()
+  const hoursByDate = new Map<string, number>()
+  const points: SleepEvolutionPoint[] = dates.map((date) => {
+    const entry = grouped.get(date)!
+    const totalHours = roundTwoDecimals(entry.totalHours)
+    hoursByDate.set(date, totalHours)
+    return { date, totalHours, records: entry.records }
+  })
+
+  const totalHours = roundTwoDecimals(
+    inPeriod.reduce((total, record) => total + record.hoursSlept, 0),
+  )
+  return {
+    totalHours,
+    daysWithRecords: points.length,
+    records: inPeriod.length,
+    points,
+    hoursByDate,
+  }
+}
+
+function summarizeWaterEvolution(
+  water: readonly WaterEntry[],
+  within: (date: string) => boolean,
+): HabitEvolutionSummary['water'] {
+  const inPeriod = water.filter((record) => within(record.consumedDate))
+  const grouped = new Map<string, { totalMl: number; records: number }>()
+  for (const record of inPeriod) {
+    const current = grouped.get(record.consumedDate) ?? {
+      totalMl: 0,
+      records: 0,
+    }
+    current.totalMl += record.amountMl
+    current.records += 1
+    grouped.set(record.consumedDate, current)
+  }
+
+  const dates = Array.from(grouped.keys()).sort()
+  const points: WaterEvolutionPoint[] = dates.map((date) => {
+    const entry = grouped.get(date)!
+    return {
+      date,
+      totalMl: entry.totalMl,
+      totalLiters: Math.round(entry.totalMl) / 1000,
+      records: entry.records,
+    }
+  })
+
+  const totalMl = inPeriod.reduce((total, record) => total + record.amountMl, 0)
+  return {
+    totalLiters: Math.round(totalMl) / 1000,
+    daysWithRecords: points.length,
+    records: inPeriod.length,
+    points,
+  }
+}
+
+/**
+ * Construye las series históricas estrictamente dentro del período seleccionado
+ * (incluida la actividad física) y la serie combinada de sueño y entrenamiento.
+ */
+export function summarizeHabitEvolution(
+  input: HabitEvolutionInput,
+): HabitEvolutionSummary {
+  const { today, period } = input
+  assertCalendarDate(today)
+
+  const days = periodDays(period)
+  const fromDate = subtractCalendarDays(today, days - 1)
+  const within = (date: string) => date >= fromDate && date <= today
+
+  const activity = summarizeActivityEvolution(
+    input.activities,
+    today,
+    days,
+    within,
+  )
+  const sleep = summarizeSleepEvolution(input.sleep, within)
+  const water = summarizeWaterEvolution(input.water, within)
+
+  const combinedDates = Array.from(
+    new Set([...activity.sessionsByDate.keys(), ...sleep.hoursByDate.keys()]),
+  ).sort()
+  const sleepTraining: SleepTrainingDay[] = combinedDates.map((date) => ({
+    fecha: date,
+    horasSueno: sleep.hoursByDate.get(date) ?? 0,
+    entrenamiento: activity.sessionsByDate.has(date),
+  }))
+
+  return {
+    fromDate,
+    toDate: today,
+    days,
+    activity: {
+      activeDays: activity.activeDays,
+      sessions: activity.sessions,
+      points: activity.points,
+    },
+    sleep: {
+      totalHours: sleep.totalHours,
+      daysWithRecords: sleep.daysWithRecords,
+      records: sleep.records,
+      points: sleep.points,
+    },
+    water,
+    sleepTraining,
   }
 }
 

@@ -12,11 +12,13 @@ import {
   formatCalendarDay,
   formatPercent,
   formatUnit,
+  summarizeHabitEvolution,
   summarizeHabitProgress,
   type HabitKey,
   type HabitProgress,
   type StatisticsPeriod,
 } from '../lib/habitStatistics'
+import HabitEvolutionSection from './HabitEvolutionSection'
 import './HabitStatistics.css'
 
 const HabitStatisticsChart = lazy(() => import('./HabitStatisticsChart'))
@@ -99,6 +101,11 @@ function HabitCard({ progress, periodLabel, onOpenSection }: HabitCardProps) {
         <h3>{label}</h3>
         <span>{progress.scope === 'week' ? 'Esta semana' : periodLabel}</span>
       </figcaption>
+      {progress.scope === 'week' && (
+        <p className="statistics-card-scope">
+          Cumplimiento semanal (lunes a domingo)
+        </p>
+      )}
       {goal === null ? (
         <div className="statistics-card-missing">
           <span className="statistics-missing-mark" aria-hidden="true">
@@ -174,6 +181,10 @@ export default function HabitStatistics({
 
   const summary = useMemo(
     () => (data ? summarizeHabitProgress({ ...data, today, period }) : null),
+    [data, today, period],
+  )
+  const evolution = useMemo(
+    () => (data ? summarizeHabitEvolution({ ...data, today, period }) : null),
     [data, today, period],
   )
   const periodLabel = periods.find(({ value }) => value === period)!.label
@@ -285,7 +296,7 @@ export default function HabitStatistics({
                 Reintentar consulta <span aria-hidden="true">↗</span>
               </button>
             </div>
-          ) : data === null || summary === null ? (
+          ) : data === null || summary === null || evolution === null ? (
             <div className="statistics-loading" aria-hidden="true">
               <span />
               <span />
@@ -373,13 +384,19 @@ export default function HabitStatistics({
               </div>
               <p className="statistics-note">
                 El objetivo de entrenamiento se mide por semanas naturales, de
-                lunes a domingo, así que su tarjeta mantiene el progreso de la
-                semana aunque el período sea «Hoy». El mínimo de sueño y la meta
-                de agua se multiplican por los días del período. El anillo
-                interior llega hasta la meta y el exterior muestra lo que la
-                supera; un objetivo completado sigue creciendo si hay más
+                lunes a domingo, así que su tarjeta circular mantiene el
+                cumplimiento semanal aunque el período sea «Hoy». El mínimo de
+                sueño y la meta de agua se multiplican por los días del período.
+                El anillo interior llega hasta la meta y el exterior muestra lo
+                que la supera; un objetivo completado sigue creciendo si hay más
                 registros.
               </p>
+              <HabitEvolutionSection
+                evolution={evolution}
+                habitFilter={habitFilter}
+                periodLabel={periodLabel}
+                onOpenSleep={() => onOpenSection('sleep')}
+              />
             </div>
           )}
         </>

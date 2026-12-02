@@ -128,6 +128,12 @@
   color: var(--muted);
   font-size: 11px;
 }
+.statistics-card-scope {
+  margin: -4px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
 .statistics-donut {
   position: relative;
   display: flex;
@@ -290,6 +296,160 @@
   font-size: 13px;
   line-height: 1.7;
 }
+.statistics-evolution {
+  margin-top: 40px;
+  padding-top: 32px;
+  border-top: 1px solid var(--line);
+}
+.statistics-evolution-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+.statistics-evolution-heading h2 {
+  margin: 0;
+  font-family: 'Instrument Serif', Georgia, serif;
+  font-size: clamp(28px, 2.8vw, 38px);
+  line-height: 1.15;
+  font-weight: 400;
+  letter-spacing: -0.5px;
+}
+.statistics-evolution-range {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.statistics-evolution-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 22px;
+}
+.statistics-evolution-grid-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+.statistics-evolution-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  padding: 20px 22px 18px;
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--red);
+  background: #fffefa;
+}
+.statistics-evolution-card-activity {
+  border-top-color: #526345;
+}
+.statistics-evolution-card-water {
+  border-top-color: #316578;
+}
+.statistics-evolution-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.statistics-evolution-card-head h3 {
+  margin: 0;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  font-weight: 700;
+}
+.statistics-evolution-card-head span {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.statistics-evolution-card-head strong {
+  color: var(--ink);
+  font-family: 'Instrument Serif', Georgia, serif;
+  font-size: 26px;
+  font-weight: 400;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.statistics-evolution-submetric {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.statistics-evolution-canvas {
+  width: 100%;
+  min-width: 0;
+  height: 225px;
+  margin-top: 12px;
+}
+.statistics-evolution-canvas [role='application']:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: -3px;
+}
+.statistics-evolution-tooltip {
+  min-width: 150px;
+  padding: 10px 12px;
+  border: 1px solid #bdb9ad;
+  border-left: 3px solid var(--red);
+  background: #fffefa;
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.statistics-evolution-tooltip p {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.statistics-evolution-tooltip strong {
+  display: block;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.statistics-evolution-tooltip span {
+  color: var(--muted);
+  font-size: 11px;
+}
+.statistics-evolution-empty {
+  margin: 14px 0 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  background: #f0eee7;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.statistics-evolution-combined {
+  margin-top: 22px;
+}
+.statistics-combined-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+}
+.statistics-combined-title {
+  margin: 0;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.statistics-combined-head p:not(.statistics-combined-title) {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+  max-width: 620px;
+}
 @media (prefers-reduced-motion: no-preference) {
   .statistics-results {
     animation: form-enter 220ms ease-out both;
@@ -302,6 +462,11 @@
   .statistics-grid,
   .statistics-loading {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 900px) {
+  .statistics-evolution-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 800px) {
@@ -328,6 +493,12 @@
   .statistics-grid,
   .statistics-loading {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .statistics-evolution-card {
+    padding: 18px 14px 16px;
+  }
+  .statistics-evolution-canvas {
+    height: 205px;
   }
   .statistics-message {
     padding: 23px 20px;

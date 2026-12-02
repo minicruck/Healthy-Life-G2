@@ -88,6 +88,25 @@ beforeEach(() => {
   fetchMock.mockReset()
   vi.stubGlobal('fetch', fetchMock)
   vi.stubEnv('VITE_API_BASE_URL', '')
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(private callback: ResizeObserverCallback) {}
+      observe(target: Element) {
+        this.callback(
+          [
+            {
+              target,
+              contentRect: { width: 640, height: 240 },
+            } as ResizeObserverEntry,
+          ],
+          this as unknown as ResizeObserver,
+        )
+      }
+      unobserve() {}
+      disconnect() {}
+    },
+  )
 })
 
 afterEach(() => {
@@ -253,5 +272,192 @@ describe('Estadísticas y evolución', () => {
     expect(
       screen.getByRole('button', { name: 'Últimos 30 días' }),
     ).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('muestra la evolución temporal de los tres hábitos y la gráfica combinada de HU14 con datos reales', async () => {
+    const user = userEvent.setup()
+    mockStatistics({
+      activities: [
+        { ...activity, id: 1, activityDate: '2026-10-09' },
+        { ...activity, id: 2, activityDate: '2026-10-11' },
+      ],
+      sleep: [
+        { ...sleep, id: 1, sleepDate: '2026-10-09', hoursSlept: 7 },
+        { ...sleep, id: 2, sleepDate: '2026-10-11', hoursSlept: 6 },
+      ],
+      water: [
+        { ...water, id: 1, consumedDate: '2026-10-09', amountMl: 2000 },
+        { ...water, id: 2, consumedDate: '2026-10-11', amountMl: 1500 },
+      ],
+    })
+    render(<RegisterActivityPage />)
+    await openStatistics(user)
+
+    expect(
+      await screen.findByRole('heading', { name: /Evolución temporal/i }),
+    ).toBeVisible()
+    expect(screen.getByTestId('evolution-chart-activity')).toBeVisible()
+    expect(screen.getByTestId('evolution-chart-sleep')).toBeVisible()
+    expect(screen.getByTestId('evolution-chart-water')).toBeVisible()
+    await vi.dynamicImportSettled()
+    expect(await screen.findByTestId('sleep-training-chart')).toBeVisible()
+
+    expect(
+      screen
+        .getAllByTestId('evolution-row-sleep')
+        .map((row) => [
+          row.getAttribute('data-date'),
+          row.getAttribute('data-hours'),
+        ]),
+    ).toEqual([['2026-10-11', '6']])
+    expect(
+      screen
+        .getAllByTestId('evolution-row-water')
+        .map((row) => [
+          row.getAttribute('data-date'),
+          row.getAttribute('data-liters'),
+        ]),
+    ).toEqual([['2026-10-11', '1.5']])
+    expect(
+      screen
+        .getAllByTestId('sleep-training-data-row')
+        .map((row) => [
+          row.getAttribute('data-date'),
+          row.getAttribute('data-hours-slept'),
+          row.getAttribute('data-training'),
+        ]),
+    ).toEqual([['2026-10-11', '6', 'true']])
+  })
+
+  it('conserva el cumplimiento semanal circular pero filtra la evolución de actividad según el período', async () => {
+    // Miércoles 2026-10-07; entrenó lunes 05 y martes 06, pero hoy no entrenó.
+    vi.setSystemTime(new Date('2026-10-07T10:00:00Z'))
+    const user = userEvent.setup()
+    mockStatistics({
+      activities: [
+        { ...activity, id: 1, activityDate: '2026-10-05' },
+        { ...activity, id: 2, activityDate: '2026-10-06' },
+      ],
+      sleep: [{ ...sleep, id: 1, sleepDate: '2026-10-07', hoursSlept: 7.5 }],
+      water: [],
+    })
+    render(<RegisterActivityPage />)
+    await openStatistics(user)
+
+    expect(await screen.findByText('2 días de 4 días')).toBeVisible()
+    expect(
+      screen.getByText('Cumplimiento semanal (lunes a domingo)'),
+    ).toBeVisible()
+    expect(screen.getByTestId('evolution-metric-activity')).toHaveTextContent(
+      '0 días activos',
+    )
+    expect(
+      screen.getByText('No hay actividades registradas en este período.'),
+    ).toBeVisible()
+    expect(
+      screen.queryByTestId('evolution-chart-activity'),
+    ).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Últimos 7 días' }))
+    expect(screen.getByTestId('evolution-metric-activity')).toHaveTextContent(
+      '2 días activos',
+    )
+    expect(screen.getByTestId('evolution-chart-activity')).toBeVisible()
+    expect(
+      screen
+        .getAllByTestId('evolution-row-activity')
+        .filter((row) => row.getAttribute('data-active') === 'true')
+        .map((row) => row.getAttribute('data-date')),
+    ).toEqual(['2026-10-05', '2026-10-06'])
+  })
+
+  it('actualiza las gráficas de evolución al cambiar período y tipo de hábito usando registros reales', async () => {
+    const user = userEvent.setup()
+    mockStatistics({
+      activities: [
+        { ...activity, id: 1, activityDate: '2026-09-21' },
+        { ...activity, id: 2, activityDate: '2026-10-06' },
+        { ...activity, id: 3, activityDate: '2026-10-11' },
+      ],
+      sleep: [
+        { ...sleep, id: 1, sleepDate: '2026-09-21', hoursSlept: 8 },
+        { ...sleep, id: 2, sleepDate: '2026-10-06', hoursSlept: 6.5 },
+        { ...sleep, id: 3, sleepDate: '2026-10-11', hoursSlept: 7 },
+      ],
+      water: [
+        { ...water, id: 1, consumedDate: '2026-09-21', amountMl: 1000 },
+        { ...water, id: 2, consumedDate: '2026-10-06', amountMl: 1500 },
+        { ...water, id: 3, consumedDate: '2026-10-11', amountMl: 2000 },
+      ],
+    })
+    render(<RegisterActivityPage />)
+    await openStatistics(user)
+    await screen.findByTestId('evolution-chart-sleep')
+
+    // Período Hoy: solo registros de 2026-10-11
+    expect(screen.getByTestId('evolution-metric-sleep')).toHaveTextContent(
+      '7 h',
+    )
+    expect(screen.getByTestId('evolution-metric-water')).toHaveTextContent(
+      '2 l',
+    )
+
+    // Cambiar a Últimos 7 días: incluye 2026-10-06 y 2026-10-11
+    await user.click(screen.getByRole('button', { name: 'Últimos 7 días' }))
+    expect(screen.getByTestId('evolution-metric-sleep')).toHaveTextContent(
+      '13,5 h',
+    )
+    expect(screen.getByTestId('evolution-metric-water')).toHaveTextContent(
+      '3,5 l',
+    )
+    expect(
+      screen
+        .getAllByTestId('evolution-row-sleep')
+        .map((row) => row.getAttribute('data-date')),
+    ).toEqual(['2026-10-06', '2026-10-11'])
+
+    // Cambiar a Últimos 30 días: incluye también 2026-09-21
+    await user.click(screen.getByRole('button', { name: 'Últimos 30 días' }))
+    expect(screen.getByTestId('evolution-metric-sleep')).toHaveTextContent(
+      '21,5 h',
+    )
+    expect(screen.getByTestId('evolution-metric-water')).toHaveTextContent(
+      '4,5 l',
+    )
+    expect(
+      screen
+        .getAllByTestId('evolution-row-sleep')
+        .map((row) => row.getAttribute('data-date')),
+    ).toEqual(['2026-09-21', '2026-10-06', '2026-10-11'])
+    await vi.dynamicImportSettled()
+    expect(
+      screen
+        .getAllByTestId('sleep-training-data-row')
+        .map((row) => row.getAttribute('data-date')),
+    ).toEqual(['2026-09-21', '2026-10-06', '2026-10-11'])
+
+    // Filtrar por tipo de hábito: Agua muestra solo hidratación y oculta el resto
+    const habitFilter = screen.getByRole('group', { name: 'Tipo de hábito' })
+    await user.click(within(habitFilter).getByRole('button', { name: 'Agua' }))
+    expect(screen.getByTestId('evolution-chart-water')).toBeVisible()
+    expect(
+      screen.queryByTestId('evolution-chart-sleep'),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByTestId('evolution-chart-activity'),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByTestId('sleep-training-chart')).not.toBeInTheDocument()
+
+    // Volver a Todos y navegar a Horas de sueño desde la gráfica combinada de HU14
+    await user.click(within(habitFilter).getByRole('button', { name: 'Todos' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Ir a horas de sueño' }),
+    )
+    expect(
+      screen.getByRole('heading', {
+        level: 1,
+        name: 'Registrar horas de sueño',
+      }),
+    ).toBeVisible()
   })
 })

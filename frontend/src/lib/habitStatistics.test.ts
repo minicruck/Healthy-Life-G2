@@ -7,6 +7,7 @@ import {
   formatUnit,
   periodDays,
   startOfTrainingWeek,
+  summarizeHabitEvolution,
   summarizeHabitProgress,
   type HabitProgressInput,
 } from './habitStatistics'
@@ -219,5 +220,113 @@ describe('Estadísticas de hábitos frente a los objetivos', () => {
     expect(formatUnit(7.5, 'h')).toBe('7,5 h')
     expect(formatUnit(1.5, 'l')).toBe('1,5 l')
     expect(formatPercent(162.5)).toBe('162,5 %')
+  })
+})
+
+describe('Evolución temporal de hábitos', () => {
+  it('mantiene el cumplimiento semanal en el resumen pero filtra la evolución de actividad por el período', () => {
+    // Miércoles 2026-10-07; entrenamientos lunes 05 y martes 06, nada el miércoles.
+    const records = {
+      activities: [activity(1, '2026-10-05'), activity(2, '2026-10-06')],
+      sleep: [],
+      water: [],
+      today: '2026-10-07',
+    }
+
+    const weeklySummary = summarizeHabitProgress(
+      input({ ...records, period: 'today' }),
+    )
+    expect(weeklySummary.habits[0]).toMatchObject({
+      key: 'activity',
+      scope: 'week',
+      value: 2,
+      goal: 4,
+    })
+
+    const todayEvolution = summarizeHabitEvolution({
+      ...records,
+      period: 'today',
+    })
+    expect(todayEvolution.activity).toEqual({
+      activeDays: 0,
+      sessions: 0,
+      points: [],
+    })
+
+    const sevenDaysEvolution = summarizeHabitEvolution({
+      ...records,
+      period: '7',
+    })
+    expect(sevenDaysEvolution.fromDate).toBe('2026-10-01')
+    expect(sevenDaysEvolution.toDate).toBe('2026-10-07')
+    expect(sevenDaysEvolution.activity.activeDays).toBe(2)
+    expect(sevenDaysEvolution.activity.sessions).toBe(2)
+    expect(sevenDaysEvolution.activity.points).toEqual([
+      { date: '2026-10-01', activeDay: 0, sessions: 0 },
+      { date: '2026-10-02', activeDay: 0, sessions: 0 },
+      { date: '2026-10-03', activeDay: 0, sessions: 0 },
+      { date: '2026-10-04', activeDay: 0, sessions: 0 },
+      { date: '2026-10-05', activeDay: 1, sessions: 1 },
+      { date: '2026-10-06', activeDay: 1, sessions: 1 },
+      { date: '2026-10-07', activeDay: 0, sessions: 0 },
+    ])
+  })
+
+  it('agrupa por fecha horas de sueño, agua en litros y datos combinados del período real', () => {
+    const records = {
+      activities: [
+        activity(1, '2026-09-20'),
+        activity(2, '2026-10-06'),
+        activity(3, '2026-10-06'),
+        activity(4, '2026-10-12'),
+      ],
+      sleep: [
+        sleep(1, '2026-09-20', 8),
+        sleep(2, '2026-10-06', 6.5),
+        sleep(3, '2026-10-06', 1.5),
+        sleep(4, '2026-10-11', 7),
+      ],
+      water: [
+        water(1, '2026-09-20', 1000),
+        water(2, '2026-10-11', 750),
+        water(3, '2026-10-11', 500),
+      ],
+      today: '2026-10-11',
+    }
+
+    const week = summarizeHabitEvolution({ ...records, period: '7' })
+    expect(week.activity.activeDays).toBe(1)
+    expect(week.activity.sessions).toBe(2)
+    expect(week.sleep).toEqual({
+      totalHours: 15,
+      daysWithRecords: 2,
+      records: 3,
+      points: [
+        { date: '2026-10-06', totalHours: 8, records: 2 },
+        { date: '2026-10-11', totalHours: 7, records: 1 },
+      ],
+    })
+    expect(week.water).toEqual({
+      totalLiters: 1.25,
+      daysWithRecords: 1,
+      records: 2,
+      points: [
+        { date: '2026-10-11', totalMl: 1250, totalLiters: 1.25, records: 2 },
+      ],
+    })
+    expect(week.sleepTraining).toEqual([
+      { fecha: '2026-10-06', horasSueno: 8, entrenamiento: true },
+      { fecha: '2026-10-11', horasSueno: 7, entrenamiento: false },
+    ])
+
+    const month = summarizeHabitEvolution({ ...records, period: '30' })
+    expect(month.activity.activeDays).toBe(2)
+    expect(month.sleep.totalHours).toBe(23)
+    expect(month.water.totalLiters).toBe(2.25)
+    expect(month.sleepTraining).toEqual([
+      { fecha: '2026-09-20', horasSueno: 8, entrenamiento: true },
+      { fecha: '2026-10-06', horasSueno: 8, entrenamiento: true },
+      { fecha: '2026-10-11', horasSueno: 7, entrenamiento: false },
+    ])
   })
 })

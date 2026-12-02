@@ -1,0 +1,135 @@
+.sleep-training-chart {
+  min-width: 0;
+  margin: 24px 0 0;
+  padding: 26px 26px 18px;
+  border: 1px solid var(--line);
+  background: #fffefa;
+}
+
+.sleep-training-chart-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 20px;
+}
+
+.sleep-training-chart-heading h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.sleep-training-chart-heading > span {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.sleep-training-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 22px;
+  margin: 22px 0 12px;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.sleep-training-chart-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.sleep-training-chart-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+}
+
+.sleep-training-chart-sleep-key {
+  border: 2px solid #a71930;
+  border-radius: 50%;
+}
+
+.sleep-training-chart-training-key {
+  background: #68745d;
+}
+
+.sleep-training-chart-canvas {
+  width: 100%;
+  min-width: 0;
+  height: 285px;
+}
+
+.sleep-training-chart-canvas [role='application']:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: -3px;
+}
+
+.sleep-training-chart-tooltip {
+  min-width: 185px;
+  max-width: min(235px, calc(100vw - 90px));
+  padding: 14px;
+  border: 1px solid #bdb9ad;
+  border-left: 3px solid #68745d;
+  background: #fffefa;
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.sleep-training-chart-tooltip p {
+  margin: 0 0 10px;
+  color: var(--muted);
+}
+
+.sleep-training-chart-tooltip dl {
+  margin: 0;
+}
+
+.sleep-training-chart-tooltip dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 7px 0;
+}
+
+.sleep-training-chart-tooltip dt {
+  color: var(--muted);
+}
+
+.sleep-training-chart-tooltip dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.sleep-training-chart-help {
+  margin: 16px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+@media (max-width: 600px) {
+  .sleep-training-chart {
+    padding: 20px 10px 16px;
+  }
+
+  .sleep-training-chart-heading,
+  .sleep-training-chart-help,
+  .sleep-training-chart-legend {
+    margin-left: 5px;
+    margin-right: 5px;
+  }
+
+  .sleep-training-chart-canvas {
+    height: 240px;
+  }
+
+  .sleep-training-chart-legend {
+    gap: 10px 16px;
+  }
+}
