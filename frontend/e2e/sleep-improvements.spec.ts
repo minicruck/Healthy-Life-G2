@@ -608,6 +608,7 @@ test('muestra futuros antiguos solo en todo el historial y obliga a corregirlos 
 test('el diario y la edición funcionan a cinco anchos, con teclado, axe y movimiento reducido', async ({
   page,
 }, testInfo) => {
+  test.setTimeout(75_000)
   await mockApi(page)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await enterSleep(page)

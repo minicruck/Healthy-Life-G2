@@ -28,6 +28,8 @@ import { getHydrationGoal } from '../services/hydrationGoal'
 import { getWaterToday, listWaterEntries } from '../services/water'
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-11-23T10:00:00.000Z'))
   localStorage.clear()
   vi.mocked(getTrainingGoal).mockResolvedValue({
     daysPerWeek: null,
@@ -57,7 +59,10 @@ beforeEach(() => {
   ])
 })
 
-afterEach(() => cleanup())
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
 
 describe('WeeklyCongratulations', () => {
   it('uses the configurable Monday noon schedule', () => {
@@ -67,7 +72,7 @@ describe('WeeklyCongratulations', () => {
 
   it('reloads sleep and water goals before showing manual achievements', async () => {
     vi.mocked(getSleepRecords).mockResolvedValue([
-      ...['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29'].map((sleepDate, index) => ({
+      ...['2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-21', '2026-11-22'].map((sleepDate, index) => ({
         id: index + 1,
         sleepDate,
         hoursSlept: 8,
@@ -76,7 +81,7 @@ describe('WeeklyCongratulations', () => {
       })),
     ])
     vi.mocked(listWaterEntries).mockResolvedValue([
-      ...['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29'].map((consumedDate, index) => ({
+      ...['2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-21', '2026-11-22'].map((consumedDate, index) => ({
         id: index + 1,
         amountMl: 2000,
         consumedDate,
@@ -157,6 +162,7 @@ describe('WeeklyCongratulations', () => {
     const { unmount } = render(<WeeklyCongratulations />)
     await user.click(screen.getByRole('button', { name: 'Abrir felicitación semanal' }))
     expect(await screen.findByText(/Actividad: 3 de 3 días cumplidos/i)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Cerrar felicitación' }))
 
     unmount()
     render(<WeeklyCongratulations />)

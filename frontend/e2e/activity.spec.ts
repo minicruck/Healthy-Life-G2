@@ -7,6 +7,7 @@ const successMessage = 'Actividad registrada correctamente.'
 async function completeForm(page: Page) {
   await page.getByLabel('Tipo de actividad').selectOption('walking')
   await page.getByLabel('Fecha de la actividad').fill('2026-10-09')
+  await page.getByRole('radio', { name: 'Moderada' }).check()
 }
 
 async function assertNoOverflow(page: Page) {
@@ -135,6 +136,7 @@ test('espera al 201, evita duplicados y anuncia la confirmación', async ({
         activityType: 'walking',
         activityDate: '2026-10-09',
         notes: 'Vuelta al parque',
+        intensity: 'moderate',
         createdAt: '2026-10-09T10:30:00.000Z',
       },
     })
@@ -158,6 +160,7 @@ test('espera al 201, evita duplicados y anuncia la confirmación', async ({
   expect(requestBody).toEqual({
     activityType: 'walking',
     activityDate: '2026-10-09',
+    intensity: 'moderate',
     notes: 'Vuelta al parque',
   })
 

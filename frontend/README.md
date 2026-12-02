@@ -206,7 +206,7 @@ El contrato completo está en [`docs/hu2-api.md`](../docs/hu2-api.md). `POST /ap
 
 ## HU12 — Felicitación semanal
 
-El banner incluye un icono compacto para consultar manualmente las metas semanales de actividad, sueño e hidratación. Cada consulta vuelve a cargar los datos guardados. Sueño e hidratación requieren alcanzar el objetivo diario todos los días de lunes a domingo.
+El banner incluye un icono compacto para consultar manualmente las metas semanales de actividad, sueño e hidratación. Cada consulta vuelve a cargar los datos guardados. La meta de sueño e hidratación se considera cumplida solo si el objetivo diario se alcanza durante los siete días de la semana evaluada.
 
 La programación automática puede cambiarse manualmente en `src/components/WeeklyCongratulations.tsx` mediante `WEEKLY_CONGRATULATION_SCHEDULE`:
 
@@ -218,7 +218,11 @@ export const WEEKLY_CONGRATULATION_SCHEDULE = {
 }
 ```
 
-Por defecto se ejecuta el lunes a las 12:00. Una meta ya reconocida no se vuelve a mostrar durante la misma semana y el popup permanece abierto hasta que el usuario lo cierre.
+Por defecto se evalúa a las 12:00 de los lunes en **Europe/Madrid**. Una comprobación automática evalúa la semana natural anterior, de lunes a domingo; no utiliza el progreso parcial de la semana recién comenzada. La meta de actividad consulta el backend con la fecha de esa semana y cuenta días distintos con actividad dentro de ella.
+
+Si la aplicación estaba cerrada o no estaba abierta a esa hora, al volver a entrar después de que haya pasado el horario comprueba la semana anterior. Las felicitaciones pendientes se conservan en `localStorage` y no se sustituyen ni desaparecen hasta que el usuario las cierre. Una meta reconocida se registra por meta y semana, evitando duplicados (CA4). El popup combina las metas pendientes existentes con las nuevas sin borrarlas (CA5).
+
+Las pruebas fijan fechas de sistema concretas. Así no depende del día real en el que se ejecuten Vitest o Playwright y las semanas evaluadas siguen siendo reproducibles.
 
 ## Organización de HU2
 ## HU3 — Registrar consumo diario de agua (SCRUM-3)

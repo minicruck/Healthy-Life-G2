@@ -1,6 +1,10 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-11-23T10:00:00.000Z'))
+})
+
 test('abre el icono de felicitación semanal y permite cerrarlo', async ({ page }) => {
   await page.route('**/api/training-goal', (route) =>
     route.fulfill({

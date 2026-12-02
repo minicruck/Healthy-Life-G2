@@ -3,10 +3,10 @@ import { getHydrationGoal } from '../services/hydrationGoal'
 import { getSleepGoal } from '../services/sleepGoal'
 import { getSleepRecords } from '../services/sleep'
 import { getTrainingGoal } from '../services/trainingGoal'
-import { getWaterToday, listWaterEntries } from '../services/water'
+import { listWaterEntries } from '../services/water'
 import './WeeklyCongratulations.css'
 
-// Configurable schedule: Monday at 12:00.
+// Configurable schedule: Monday at 12:00 in Europe/Madrid.
 export const WEEKLY_CONGRATULATION_SCHEDULE = {
   dayOfWeek: 1,
   hour: 12,
@@ -18,25 +18,55 @@ const STORAGE_KEY = 'healthy-life-weekly-congratulations'
 const ACKNOWLEDGED_KEY = 'healthy-life-weekly-congratulations-acknowledged'
 const PENDING_KEY = 'healthy-life-weekly-congratulations-pending'
 
+const madridDate = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Europe/Madrid',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
+
+function madridParts(date: Date) {
+  const values = Object.fromEntries(
+    madridDate.formatToParts(date).map((part) => [part.type, part.value]),
+  )
+  return {
+    year: Number(values.year),
+    month: Number(values.month),
+    day: Number(values.day),
+  }
+}
+
+function isoFromUtcDate(date: Date) {
+  return date.toISOString().slice(0, 10)
+}
+
+function madridUtcDate(date: Date) {
+  const { year, month, day } = madridParts(date)
+  return new Date(Date.UTC(year, month - 1, day))
+}
+
+function getPreviousWeek(date: Date) {
+  const current = madridUtcDate(date)
+  const diff = (current.getUTCDay() + 6) % 7
+  const currentMonday = new Date(current.getTime() - diff * 24 * 60 * 60 * 1000)
+  const previousMonday = new Date(currentMonday.getTime() - 7 * 24 * 60 * 60 * 1000)
+  return {
+    start: isoFromUtcDate(previousMonday),
+    end: isoFromUtcDate(new Date(previousMonday.getTime() + 6 * 24 * 60 * 60 * 1000)),
+  }
+}
+
 function weekKey(date: Date) {
-  const start = new Date(date)
-  start.setHours(0, 0, 0, 0)
-  const diff = start.getDay() === 0 ? -6 : 1 - start.getDay()
-  start.setDate(start.getDate() + diff)
-  return start.toISOString().slice(0, 10)
+  return getPreviousWeek(date).start
 }
 
 function getWeekDates(date: Date) {
-  const start = new Date(date)
-  start.setHours(12, 0, 0, 0)
-  const diff = start.getDay() === 0 ? -6 : 1 - start.getDay()
-  start.setDate(start.getDate() + diff)
-
-  return Array.from({ length: 7 }, (_, index) => {
-    const day = new Date(start)
-    day.setDate(start.getDate() + index)
-    return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`
-  })
+  const { start } = getPreviousWeek(date)
+  const [year, month, day] = start.split('-').map(Number)
+  const monday = new Date(Date.UTC(year, month - 1, day))
+  return Array.from({ length: 7 }, (_, index) =>
+    isoFromUtcDate(new Date(monday.getTime() + index * 24 * 60 * 60 * 1000)),
+  )
 }
 
 function acknowledgedKey(meta: string, date: Date) {
@@ -66,7 +96,16 @@ function acknowledge(meta: string, date: Date) {
 }
 
 function savePending(goals: string[]) {
-  if (goals.length > 0) localStorage.setItem(PENDING_KEY, JSON.stringify(goals))
+  if (goals.length === 0) return
+  try {
+    const stored = JSON.parse(localStorage.getItem(PENDING_KEY) ?? '[]')
+    const pending = Array.isArray(stored)
+      ? stored.filter((item): item is string => typeof item === 'string')
+      : []
+    localStorage.setItem(PENDING_KEY, JSON.stringify([...new Set([...pending, ...goals])]))
+  } catch {
+    localStorage.setItem(PENDING_KEY, JSON.stringify(goals))
+  }
 }
 
 function loadPending(): string[] {
@@ -79,14 +118,27 @@ function loadPending(): string[] {
 }
 
 export function isCongratulationTime(now: Date) {
+  const parts = madridParts(now)
+  const madridDate = new Date(Date.UTC(parts.year, parts.month - 1, parts.day))
+  const hour = Number(new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Madrid', hour: '2-digit', hourCycle: 'h23',
+  }).format(now))
+  const minute = Number(new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Madrid', minute: '2-digit', hourCycle: 'h23',
+  }).format(now))
   return (
-    now.getDay() === WEEKLY_CONGRATULATION_SCHEDULE.dayOfWeek &&
-    now.getHours() === WEEKLY_CONGRATULATION_SCHEDULE.hour &&
-    now.getMinutes() === WEEKLY_CONGRATULATION_SCHEDULE.minute
+    madridDate.getUTCDay() === WEEKLY_CONGRATULATION_SCHEDULE.dayOfWeek &&
+    hour === WEEKLY_CONGRATULATION_SCHEDULE.hour &&
+    minute === WEEKLY_CONGRATULATION_SCHEDULE.minute
   )
 }
 
-export default function WeeklyCongratulations() {
+export default function WeeklyCongratulations({
+  automaticScheduleCheck = import.meta.env.MODE !== 'test' &&
+    import.meta.env.VITE_DISABLE_WEEKLY_CONGRATULATIONS !== 'true',
+}: {
+  automaticScheduleCheck?: boolean
+} = {}) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -99,12 +151,12 @@ export default function WeeklyCongratulations() {
 
     const now = new Date()
     const weekDates = getWeekDates(now)
+    const evaluationDate = weekDates[0]
     const results = await Promise.allSettled([
-      getTrainingGoal(),
-      getSleepGoal(),
+      getTrainingGoal(evaluationDate),
+      getSleepGoal(evaluationDate),
       getSleepRecords(),
       getHydrationGoal(),
-      getWaterToday(),
       listWaterEntries(),
     ])
 
@@ -139,9 +191,9 @@ export default function WeeklyCongratulations() {
       }
     }
 
-    if (results[3].status === 'fulfilled' && results[5].status === 'fulfilled') {
+    if (results[3].status === 'fulfilled' && results[4].status === 'fulfilled') {
       const hydrationGoal = results[3].value
-      const entries = results[5].value
+      const entries = results[4].value
       if (hydrationGoal.litersPerDay !== null && !isAcknowledged('water', now)) {
         const totalsByDate = new Map<string, number>()
         for (const entry of entries) {
@@ -158,7 +210,8 @@ export default function WeeklyCongratulations() {
       }
     }
 
-    setCompleted(goals)
+    const pending = loadPending()
+    setCompleted([...new Set([...pending, ...goals])])
     setLoading(false)
 
     if (results.every((result) => result.status === 'rejected')) {
@@ -192,14 +245,28 @@ export default function WeeklyCongratulations() {
 
   useEffect(() => {
     const pending = loadPending()
-    if (pending.length > 0) {
-      setCompleted(pending)
-      setOpen(true)
-    }
+    setCompleted(pending)
+
+    if (pending.length > 0) setOpen(true)
 
     const checkSchedule = () => {
       const now = new Date()
-      if (!isCongratulationTime(now)) return
+      const parts = madridParts(now)
+      const madridWeekday = new Date(Date.UTC(parts.year, parts.month - 1, parts.day)).getUTCDay()
+      const hour = Number(new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Europe/Madrid', hour: '2-digit', hourCycle: 'h23',
+      }).format(now))
+      const minute = Number(new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Europe/Madrid', minute: '2-digit', hourCycle: 'h23',
+      }).format(now))
+      const scheduleHasPassed =
+        madridWeekday > 1 ||
+        (madridWeekday === 1 && (
+          hour > WEEKLY_CONGRATULATION_SCHEDULE.hour ||
+          (hour === WEEKLY_CONGRATULATION_SCHEDULE.hour &&
+            minute >= WEEKLY_CONGRATULATION_SCHEDULE.minute)
+        ))
+      if (!scheduleHasPassed) return
 
       const key = `${USER_ID}:${weekKey(now)}`
       if (localStorage.getItem(STORAGE_KEY) === key) return
@@ -219,9 +286,11 @@ export default function WeeklyCongratulations() {
       })()
     }
 
-    void checkSchedule()
-    const interval = setInterval(checkSchedule, 30_000)
-    return () => clearInterval(interval)
+    if (automaticScheduleCheck) {
+      void checkSchedule()
+      const interval = setInterval(checkSchedule, 30_000)
+      return () => clearInterval(interval)
+    }
   }, [])
 
   function close() {

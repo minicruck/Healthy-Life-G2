@@ -79,8 +79,9 @@ async function readSummary(response: Response): Promise<TrainingGoalSummary> {
   return data
 }
 
-export async function getTrainingGoal(): Promise<TrainingGoalSummary> {
-  const response = await fetch(`${getBaseUrl()}/api/training-goal`)
+export async function getTrainingGoal(checkDate?: string): Promise<TrainingGoalSummary> {
+  const query = checkDate ? `?date=${encodeURIComponent(checkDate)}` : ''
+  const response = await fetch(`${getBaseUrl()}/api/training-goal${query}`)
   return readSummary(response)
 }
 
