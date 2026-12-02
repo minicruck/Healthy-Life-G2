@@ -860,8 +860,21 @@ textarea:disabled {
   gap: 4px;
 }
 .habit-selector [role='group'] + [role='group'] {
-  padding-left: 16px;
-  border-left: 1px solid var(--line);
+  position: relative;
+  padding-left: 18px;
+}
+/* Ralla vertical corta entre grupos: Agua | Objetivo de entrenamiento y
+   Calidad del sueño | Estadísticas. */
+.habit-selector [role='group'] + [role='group']::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 1px;
+  height: 26px;
+  margin-top: -13px;
+  border-radius: 1px;
+  background: #a9ae9d;
 }
 .habit-selector button,
 .section-shortcut {
@@ -895,6 +908,7 @@ textarea:disabled {
   text-decoration: none;
 }
 #sleep-dashboard-title,
+#habit-statistics-title,
 #activity-history-panel,
 #hydration-goal {
   scroll-margin-top: 16px;
@@ -903,7 +917,9 @@ textarea:disabled {
   justify-content: flex-end;
 }
 .workspace-water .introduction,
-.workspace-water #water-panel {
+.workspace-water #water-panel,
+.workspace-statistics .introduction,
+.workspace-statistics #statistics-panel {
   grid-column: 1 / -1;
 }
 .workspace-water .intro-copy {
@@ -928,6 +944,20 @@ textarea:disabled {
   .habit-selector [role='group'] + [role='group'] {
     border: 0;
     padding: 0;
+  }
+  .habit-selector [role='group'] + [role='group']::before {
+    display: none;
+  }
+}
+/* Entre 705 y 900 px el primer grupo ocupa una fila y los otros dos comparten
+   la siguiente: solo se mantiene la ralla que separa botones contiguos. */
+@media (min-width: 705px) and (max-width: 900px) {
+  .habit-selector [role='group']:last-child {
+    position: relative;
+    padding-left: 18px;
+  }
+  .habit-selector [role='group']:last-child::before {
+    display: block;
   }
 }
 @media (max-width: 800px) {
@@ -1046,6 +1076,9 @@ textarea:disabled {
   .habit-selector [role='group'] {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .habit-selector .habit-selector-analysis {
+    grid-template-columns: minmax(0, 1fr);
   }
   .habit-selector button {
     padding: 5px 3px;
