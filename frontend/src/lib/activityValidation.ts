@@ -1,8 +1,14 @@
 import {
   ACTIVITY_OPTIONS,
+  INTENSITY_OPTIONS,
   type ActivityFormValues,
   type ActivityPayload,
 } from '../types/activity'
+
+export type EditableActivityFields = ActivityFormValues
+export type ActivityChanges = Omit<ActivityPayload, 'intensity'> & {
+  intensity?: ActivityPayload['intensity']
+}
 
 /** Calendar-only dates deliberately never pass through Date or UTC conversion. */
 export function isRealCalendarDate(value: string): boolean {
@@ -36,7 +42,7 @@ export function localToday(date = new Date()): string {
   return `${year}-${month}-${day}`
 }
 
-export function validateActivity(
+export function validateActivityFields(
   values: ActivityFormValues,
 ): Partial<Record<keyof ActivityFormValues, string>> {
   const errors: Partial<Record<keyof ActivityFormValues, string>> = {}
@@ -49,6 +55,9 @@ export function validateActivity(
   } else if (!isRealCalendarDate(values.activityDate)) {
     errors.activityDate = 'Introduce una fecha real con formato día, mes y año.'
   }
+  if (values.intensity !== '' && !INTENSITY_OPTIONS.some(({ value }) => value === values.intensity)) {
+    errors.intensity = 'Selecciona la intensidad del entrenamiento.'
+  }
   if (values.notes.length > 500) {
     errors.notes = 'Las observaciones no pueden superar los 500 caracteres.'
   }
@@ -56,10 +65,34 @@ export function validateActivity(
   return errors
 }
 
+export function validateActivity(
+  values: ActivityFormValues,
+): Partial<Record<keyof ActivityFormValues, string>> {
+  const errors = validateActivityFields(values)
+  if (values.intensity === '') {
+    errors.intensity = 'Selecciona la intensidad del entrenamiento.'
+  }
+  return errors
+}
+
+export function toActivityChanges(values: EditableActivityFields): ActivityChanges {
+  if (Object.keys(validateActivityFields(values)).length > 0 || values.activityType === '') {
+    throw new Error('No se puede enviar una actividad con datos inválidos.')
+  }
+  const notes = values.notes.trim()
+  return {
+    activityType: values.activityType,
+    activityDate: values.activityDate,
+    ...(values.intensity ? { intensity: values.intensity } : {}),
+    ...(notes ? { notes } : {}),
+  }
+}
+
 export function toActivityPayload(values: ActivityFormValues): ActivityPayload {
   if (
     Object.keys(validateActivity(values)).length > 0 ||
-    values.activityType === ''
+    values.activityType === '' ||
+    values.intensity === ''
   ) {
     throw new Error('No se puede enviar una actividad con datos inválidos.')
   }
@@ -70,6 +103,7 @@ export function toActivityPayload(values: ActivityFormValues): ActivityPayload {
   return {
     activityType: values.activityType,
     activityDate: values.activityDate,
+    intensity: values.intensity,
     ...(notes ? { notes } : {}),
   }
 }

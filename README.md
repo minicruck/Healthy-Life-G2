@@ -12,6 +12,7 @@ La aplicación permite registrar actividades físicas, sueño y agua, consultar 
 | HU2 | Registrar y editar descansos, consultar el historial y las estadísticas de sueño |
 | HU3 | Registrar consumos de agua y consultar el total diario |
 | HU6 | Consultar el historial de actividades físicas, ordenado por fecha |
+| HU7 | Corregir o eliminar una actividad desde el historial y actualizar el progreso semanal |
 | HU8 | Fijar un objetivo de entrenamiento de 1 a 7 días por semana y consultar el progreso |
 | HU9 | Fijar o modificar la meta diaria de hidratación |
 | HU10 | Configurar un objetivo mínimo de sueño y mostrar avisos de cumplimiento |
@@ -20,7 +21,7 @@ La aplicación permite registrar actividades físicas, sueño y agua, consultar 
 
 Las funcionalidades terminadas del **Sprint 2** son HU3, HU6, HU8, HU9, HU10 y HU11. HU1 y HU2 ya estaban completas al finalizar el Sprint 1.
 
-La navegación de la web dispone de seis apartados: **Actividad física**, **Horas de sueño**, **Agua** (registro y meta de hidratación en la misma vista), **Objetivo de entrenamiento**, **Objetivo de sueño** y **Calidad del sueño**.
+La navegación agrupa los registros de actividad, sueño y agua y los accesos a los objetivos y la calidad del sueño. **Ver historial** abre las actividades desde la cabecera del registro. **Ver estadísticas e historial** lleva al seguimiento del sueño. En **Agua** se puede registrar un consumo y ajustar la meta diaria en la misma pantalla.
 
 ## Tecnologías y estructura
 
@@ -76,6 +77,7 @@ Las rutas actuales emplean el usuario de demostración configurado en `DEMO_USER
 | --- | --- | --- |
 | GET | `/api/health` | Estado del backend |
 | GET / POST | `/api/activities` | Historial y alta de actividades |
+| PATCH / DELETE | `/api/activities/:id` | Editar o eliminar una actividad del usuario configurado |
 | GET / POST | `/api/sleep` | Historial y alta de descansos |
 | PATCH | `/api/sleep/:id` | Edición de un descanso |
 | GET / POST | `/api/water` | Historial y alta de consumos |
@@ -85,7 +87,7 @@ Las rutas actuales emplean el usuario de demostración configurado en `DEMO_USER
 | GET / PUT | `/api/sleep-goal` | Objetivo mínimo de sueño y comprobación de cumplimiento |
 | GET / POST | `/api/sleep-quality` | Valoraciones de la calidad del sueño |
 
-Más información en los contratos de [HU1](docs/hu1-api.md), [HU2](docs/hu2-api.md), [HU3](docs/hu3-api.md), [HU8](docs/hu8-api.md), [HU9](docs/hu9-api.md), [HU10](docs/hu10-api.md) y [HU11](docs/sleep-quality-api.md). El historial de HU6 utiliza `GET /api/activities`.
+Más información en los contratos de [HU1](docs/hu1-api.md), [HU4](docs/hu4-api.md), [HU2](docs/hu2-api.md), [HU3](docs/hu3-api.md), [HU7](docs/hu7-api.md), [HU8](docs/hu8-api.md), [HU9](docs/hu9-api.md), [HU10](docs/hu10-api.md) y [HU11](docs/sleep-quality-api.md). El historial de HU6 utiliza `GET /api/activities`.
 
 ## Pruebas
 
