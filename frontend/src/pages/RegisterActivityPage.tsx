@@ -1,7 +1,6 @@
 import { useCallback, useState } from 'react'
 import ActivityForm from '../components/ActivityForm'
 import ActivityHistory from '../components/ActivityHistory'
-import HabitStatistics from '../components/HabitStatistics'
 import HydrationGoalForm from '../components/HydrationGoalForm'
 import MovementIllustration from '../components/MovementIllustration'
 import SleepDashboard from '../components/SleepDashboard'
@@ -19,7 +18,6 @@ type Habit =
   | 'training-goal'
   | 'sleep-goal'
   | 'sleep-quality'
-  | 'statistics'
 
 const screens = {
   activity: {
@@ -69,14 +67,6 @@ const screens = {
     intro:
       'Valora del 1 al 5 cómo has descansado y añade tus impresiones sobre esa noche.',
   },
-  statistics: {
-    label: 'Estadísticas',
-    action: 'Consultar',
-    subject: 'estadísticas y evolución',
-    target: 'statistics-panel',
-    intro:
-      'Compara tu avance en actividad, sueño y agua con los objetivos que has fijado.',
-  },
 } satisfies Record<
   Habit,
   {
@@ -90,14 +80,12 @@ const screens = {
 
 const habits: Habit[] = ['activity', 'sleep', 'water']
 const followUp: Habit[] = ['training-goal', 'sleep-goal', 'sleep-quality']
-const analysis: Habit[] = ['statistics']
 
 export default function RegisterActivityPage() {
   const [selectedHabit, setSelectedHabit] = useState<Habit>('activity')
   const isActivity = selectedHabit === 'activity'
   const isSleep = selectedHabit === 'sleep'
   const isWater = selectedHabit === 'water'
-  const isStatistics = selectedHabit === 'statistics'
   const [sleepRevision, setSleepRevision] = useState(0)
   const [activityRevision, setActivityRevision] = useState(0)
   const [showActivityHistory, setShowActivityHistory] = useState(false)
@@ -159,28 +147,13 @@ export default function RegisterActivityPage() {
         <div role="group" aria-label="Objetivos y calidad del sueño">
           {followUp.map(sectionButton)}
         </div>
-        <div
-          className="habit-selector-analysis"
-          role="group"
-          aria-label="Estadísticas y evolución"
-        >
-          {analysis.map(sectionButton)}
-        </div>
       </nav>
 
-      <main
-        className={`workspace${isWater ? ' workspace-water' : ''}${
-          isStatistics ? ' workspace-statistics' : ''
-        }`}
-      >
+      <main className={`workspace${isWater ? ' workspace-water' : ''}`}>
         <section className="introduction" aria-labelledby="page-title">
           <p className="eyebrow">
             <span className="section-marker">E2</span>{' '}
-            {isWater
-              ? 'HIDRATACIÓN'
-              : isStatistics
-                ? 'ESTADÍSTICAS Y EVOLUCIÓN'
-                : 'SEGUIMIENTO DE HÁBITOS'}
+            {isWater ? 'HIDRATACIÓN' : 'SEGUIMIENTO DE HÁBITOS'}
           </p>
           <h1 id="page-title">
             {historyOpen ? 'Consultar' : screen.action}{' '}
@@ -264,18 +237,6 @@ export default function RegisterActivityPage() {
               <WaterForm active={isWater} />
               <HydrationGoalForm />
             </div>
-          )}
-        </div>
-        <div
-          className="habit-panel"
-          id="statistics-panel"
-          hidden={!isStatistics}
-        >
-          {isStatistics && (
-            <HabitStatistics
-              active={isStatistics}
-              onOpenSection={setSelectedHabit}
-            />
           )}
         </div>
         <SleepDashboard active={isSleep} revision={sleepRevision} />
