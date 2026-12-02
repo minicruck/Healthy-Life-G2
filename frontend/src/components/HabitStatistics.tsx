@@ -186,6 +186,12 @@ export default function HabitStatistics({
     data.activities.length === 0 &&
     data.sleep.length === 0 &&
     data.water.length === 0
+  // La actividad puede tener avance semanal aunque el período no tenga registros.
+  const visibleHasProgress = visible.some((habit) => habit.value > 0)
+  const visibleRecords = visible.reduce(
+    (total, habit) => total + habit.records,
+    0,
+  )
 
   return (
     <section
@@ -260,7 +266,7 @@ export default function HabitStatistics({
                   ? 'Actualizando estadísticas…'
                   : 'Cargando tus estadísticas…'
                 : !error && summary
-                  ? `${summary.records} ${summary.records === 1 ? 'registro en este período' : 'registros en este período'}`
+                  ? `${visibleRecords} ${visibleRecords === 1 ? 'registro' : 'registros'} en las tarjetas visibles`
                   : ''}
             </p>
           </div>
@@ -322,7 +328,7 @@ export default function HabitStatistics({
                 </div>
               </div>
             </div>
-          ) : summary.records === 0 ? (
+          ) : !visibleHasProgress ? (
             <div className="statistics-message statistics-empty">
               <span className="statistics-empty-mark" aria-hidden="true">
                 —

@@ -189,6 +189,46 @@ describe('Estadísticas y evolución', () => {
     expect(screen.queryByText('0 %')).not.toBeInTheDocument()
   })
 
+  it('mantiene el avance semanal cuando hoy no hay registros y ajusta el recuento', async () => {
+    const user = userEvent.setup()
+    mockStatistics({
+      activities: [{ ...activity, activityDate: '2026-10-05' }],
+      sleep: [],
+      water: [],
+    })
+    render(<RegisterActivityPage />)
+    await openStatistics(user)
+
+    expect(await screen.findByText('1 día de 4 días')).toBeVisible()
+    expect(
+      screen.queryByRole('heading', { name: 'No hay datos en este período' }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByText('0 h de 8 h')).toBeVisible()
+    expect(screen.getByText('0 l de 2 l')).toBeVisible()
+    expect(
+      screen.getByText('1 registro en las tarjetas visibles'),
+    ).toBeVisible()
+  })
+
+  it('oculta las tarjetas cuando ningún hábito visible tiene avance', async () => {
+    const user = userEvent.setup()
+    mockStatistics({
+      activities: [],
+      sleep: [{ ...sleep, sleepDate: '2026-09-20' }],
+      water: [],
+    })
+    render(<RegisterActivityPage />)
+    await openStatistics(user)
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'No hay datos en este período',
+      }),
+    ).toBeVisible()
+    expect(screen.queryByText(/días de/)).not.toBeInTheDocument()
+    expect(screen.queryByText('0 %')).not.toBeInTheDocument()
+  })
+
   it('avisa cuando el período filtrado no tiene registros y permite ampliarlo', async () => {
     const user = userEvent.setup()
     mockStatistics({
