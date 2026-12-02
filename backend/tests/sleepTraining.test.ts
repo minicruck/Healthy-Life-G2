@@ -10,14 +10,20 @@ let app: ReturnType<typeof createApp>;
 
 beforeEach(() => {
   db = openDatabase(":memory:");
-  app = createApp({ db, demoUserId: "test-user", corsOrigin: "http://localhost:5173" });
+  app = createApp({
+    db,
+    demoUserId: "test-user",
+    corsOrigin: "http://localhost:5173",
+  });
 });
 
 afterEach(() => db.close());
 
 function priorDay(date: string, days: number): string {
   const [year, month, day] = date.split("-").map(Number);
-  return new Date(Date.UTC(year, month - 1, day - days)).toISOString().slice(0, 10);
+  return new Date(Date.UTC(year, month - 1, day - days))
+    .toISOString()
+    .slice(0, 10);
 }
 
 test("agrega horas y entrenamiento en la unión cronológica de fechas", async () => {
