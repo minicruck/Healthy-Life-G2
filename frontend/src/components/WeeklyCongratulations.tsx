@@ -14,9 +14,9 @@ export const WEEKLY_CONGRATULATION_SCHEDULE = {
 } as const
 
 const USER_ID = 'demo-user'
-const STORAGE_KEY = 'healthy-life-weekly-congratulations'
 const ACKNOWLEDGED_KEY = 'healthy-life-weekly-congratulations-acknowledged'
 const PENDING_KEY = 'healthy-life-weekly-congratulations-pending'
+const RECOVERY_KEY = 'healthy-life-weekly-congratulations-recovered'
 
 const madridDate = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Europe/Madrid',
@@ -45,23 +45,22 @@ function madridUtcDate(date: Date) {
   return new Date(Date.UTC(year, month - 1, day))
 }
 
-function getPreviousWeek(date: Date) {
+function getCurrentWeek(date: Date) {
   const current = madridUtcDate(date)
   const diff = (current.getUTCDay() + 6) % 7
-  const currentMonday = new Date(current.getTime() - diff * 24 * 60 * 60 * 1000)
-  const previousMonday = new Date(currentMonday.getTime() - 7 * 24 * 60 * 60 * 1000)
+  const monday = new Date(current.getTime() - diff * 24 * 60 * 60 * 1000)
   return {
-    start: isoFromUtcDate(previousMonday),
-    end: isoFromUtcDate(new Date(previousMonday.getTime() + 6 * 24 * 60 * 60 * 1000)),
+    start: isoFromUtcDate(monday),
+    end: isoFromUtcDate(new Date(monday.getTime() + 6 * 24 * 60 * 60 * 1000)),
   }
 }
 
 function weekKey(date: Date) {
-  return getPreviousWeek(date).start
+  return getCurrentWeek(date).start
 }
 
 function getWeekDates(date: Date) {
-  const { start } = getPreviousWeek(date)
+  const { start } = getCurrentWeek(date)
   const [year, month, day] = start.split('-').map(Number)
   const monday = new Date(Date.UTC(year, month - 1, day))
   return Array.from({ length: 7 }, (_, index) =>
@@ -133,6 +132,22 @@ export function isCongratulationTime(now: Date) {
   )
 }
 
+export function isScheduleRecoveryTime(now: Date) {
+  const parts = madridParts(now)
+  const madridWeekday = new Date(Date.UTC(parts.year, parts.month - 1, parts.day)).getUTCDay()
+  const hour = Number(new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Madrid', hour: '2-digit', hourCycle: 'h23',
+  }).format(now))
+  const minute = Number(new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Madrid', minute: '2-digit', hourCycle: 'h23',
+  }).format(now))
+  if (madridWeekday === 1) {
+    return hour > WEEKLY_CONGRATULATION_SCHEDULE.hour ||
+      (hour === WEEKLY_CONGRATULATION_SCHEDULE.hour && minute >= WEEKLY_CONGRATULATION_SCHEDULE.minute)
+  }
+  return madridWeekday >= 2 || madridWeekday === 0
+}
+
 export default function WeeklyCongratulations({
   automaticScheduleCheck = import.meta.env.MODE !== 'test' &&
     import.meta.env.VITE_DISABLE_WEEKLY_CONGRATULATIONS !== 'true',
@@ -145,13 +160,13 @@ export default function WeeklyCongratulations({
   const [completed, setCompleted] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
 
-  async function loadAchievements() {
+  async function loadAchievements(): Promise<{ goals: string[]; allFailed: boolean }> {
     setLoading(true)
     setError(null)
 
     const now = new Date()
     const weekDates = getWeekDates(now)
-    const evaluationDate = weekDates[0]
+    const evaluationDate = madridUtcDate(now).toISOString().slice(0, 10)
     const results = await Promise.allSettled([
       getTrainingGoal(evaluationDate),
       getSleepGoal(evaluationDate),
@@ -182,11 +197,13 @@ export default function WeeklyCongratulations({
             totalsByDate.set(record.sleepDate, (totalsByDate.get(record.sleepDate) ?? 0) + record.hoursSlept)
           }
         }
-        const completedEveryDay = weekDates.every(
+        const today = madridUtcDate(now).toISOString().slice(0, 10)
+        const evaluatedDates = weekDates.filter((date) => date <= today)
+        const completedEveryDay = evaluatedDates.every(
           (date) => (totalsByDate.get(date) ?? 0) >= sleepGoal.minHours!,
         )
         if (completedEveryDay) {
-          goals.push(`Sueño: objetivo diario de ${sleepGoal.minHours} h alcanzado durante toda la semana`)
+          goals.push(`Sueño: objetivo diario de ${sleepGoal.minHours} h alcanzado hasta hoy`)
         }
       }
     }
@@ -201,11 +218,13 @@ export default function WeeklyCongratulations({
             totalsByDate.set(entry.consumedDate, (totalsByDate.get(entry.consumedDate) ?? 0) + entry.amountMl)
           }
         }
-        const completedEveryDay = weekDates.every(
+        const today = madridUtcDate(now).toISOString().slice(0, 10)
+        const evaluatedDates = weekDates.filter((date) => date <= today)
+        const completedEveryDay = evaluatedDates.every(
           (date) => (totalsByDate.get(date) ?? 0) >= hydrationGoal.litersPerDay! * 1000,
         )
         if (completedEveryDay) {
-          goals.push(`Hidratación: objetivo diario de ${hydrationGoal.litersPerDay} litros alcanzado durante toda la semana`)
+          goals.push(`Hidratación: objetivo diario de ${hydrationGoal.litersPerDay} litros alcanzado hasta hoy`)
         }
       }
     }
@@ -218,11 +237,11 @@ export default function WeeklyCongratulations({
       setError('No se han podido consultar tus objetivos en este momento.')
     }
 
-    return goals
+    return { goals, allFailed: results.every((result) => result.status === 'rejected') }
   }
 
   async function openManual() {
-    const goals = await loadAchievements()
+    const { goals } = await loadAchievements()
     setOpen(true)
     const now = new Date()
     if (goals.length > 0) savePending(goals)
@@ -251,29 +270,18 @@ export default function WeeklyCongratulations({
 
     const checkSchedule = () => {
       const now = new Date()
-      const parts = madridParts(now)
-      const madridWeekday = new Date(Date.UTC(parts.year, parts.month - 1, parts.day)).getUTCDay()
-      const hour = Number(new Intl.DateTimeFormat('en-GB', {
-        timeZone: 'Europe/Madrid', hour: '2-digit', hourCycle: 'h23',
-      }).format(now))
-      const minute = Number(new Intl.DateTimeFormat('en-GB', {
-        timeZone: 'Europe/Madrid', minute: '2-digit', hourCycle: 'h23',
-      }).format(now))
-      const scheduleHasPassed =
-        madridWeekday > 1 ||
-        (madridWeekday === 1 && (
-          hour > WEEKLY_CONGRATULATION_SCHEDULE.hour ||
-          (hour === WEEKLY_CONGRATULATION_SCHEDULE.hour &&
-            minute >= WEEKLY_CONGRATULATION_SCHEDULE.minute)
-        ))
+      const scheduleHasPassed = isScheduleRecoveryTime(now)
       if (!scheduleHasPassed) return
 
       const key = `${USER_ID}:${weekKey(now)}`
-      if (localStorage.getItem(STORAGE_KEY) === key) return
 
       void (async () => {
-        const goals = await loadAchievements()
-        if (goals.length === 0) return
+        const { goals, allFailed } = await loadAchievements()
+        if (allFailed) return
+        if (goals.length === 0) {
+          localStorage.setItem(RECOVERY_KEY, key)
+          return
+        }
 
         savePending(goals)
         for (const goal of goals) {
@@ -281,7 +289,6 @@ export default function WeeklyCongratulations({
           if (goal.startsWith('Sueño:')) acknowledge('sleep', now)
           if (goal.startsWith('Hidratación:')) acknowledge('water', now)
         }
-        localStorage.setItem(STORAGE_KEY, key)
         setOpen(true)
       })()
     }
@@ -339,19 +346,22 @@ export default function WeeklyCongratulations({
 
         {loading ? (
           <p className="weekly-congratulations-status" role="status">Consultando tus objetivos guardados…</p>
+        ) : completed.length > 0 ? (
+          <>
+            <ul className="weekly-congratulations-list">
+              {completed.map((goal) => (
+                <li key={goal}><span aria-hidden="true">✓</span>{goal}</li>
+              ))}
+            </ul>
+            {error && <div className="weekly-congratulations-error" role="alert"><p>{error}</p></div>}
+          </>
         ) : error ? (
           <div className="weekly-congratulations-error" role="alert"><p>{error}</p></div>
-        ) : completed.length === 0 ? (
+        ) : (
           <div className="weekly-congratulations-empty">
             <h3>Tu siguiente logro te espera</h3>
             <p>Aún no tienes objetivos completados. Sigue registrando tus hábitos y vuelve a consultarlo.</p>
           </div>
-        ) : (
-          <ul className="weekly-congratulations-list">
-            {completed.map((goal) => (
-              <li key={goal}><span aria-hidden="true">✓</span>{goal}</li>
-            ))}
-          </ul>
         )}
 
         <button type="button" className="weekly-congratulations-done" onClick={close}>Seguir avanzando</button>

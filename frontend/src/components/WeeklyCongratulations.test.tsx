@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { isCongratulationTime } from './WeeklyCongratulations'
+import { isCongratulationTime, isScheduleRecoveryTime } from './WeeklyCongratulations'
 
 vi.mock('../services/trainingGoal', () => ({
   getTrainingGoal: vi.fn(),
@@ -70,9 +70,15 @@ describe('WeeklyCongratulations', () => {
     expect(isCongratulationTime(new Date(2026, 10, 24, 12, 0))).toBe(false)
   })
 
+  it('recovers missed Monday scheduling and includes Sunday', () => {
+    expect(isScheduleRecoveryTime(new Date(2026, 10, 23, 12, 1))).toBe(true)
+    expect(isScheduleRecoveryTime(new Date(2026, 10, 29, 12, 0))).toBe(true)
+    expect(isScheduleRecoveryTime(new Date(2026, 10, 23, 11, 59))).toBe(false)
+  })
+
   it('reloads sleep and water goals before showing manual achievements', async () => {
     vi.mocked(getSleepRecords).mockResolvedValue([
-      ...['2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-21', '2026-11-22'].map((sleepDate, index) => ({
+      ...['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29'].map((sleepDate, index) => ({
         id: index + 1,
         sleepDate,
         hoursSlept: 8,
@@ -81,7 +87,7 @@ describe('WeeklyCongratulations', () => {
       })),
     ])
     vi.mocked(listWaterEntries).mockResolvedValue([
-      ...['2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-21', '2026-11-22'].map((consumedDate, index) => ({
+      ...['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29'].map((consumedDate, index) => ({
         id: index + 1,
         amountMl: 2000,
         consumedDate,
@@ -94,8 +100,8 @@ describe('WeeklyCongratulations', () => {
 
     await user.click(screen.getByRole('button', { name: 'Abrir felicitación semanal' }))
 
-    expect(await screen.findByText(/Sueño: objetivo diario de 8 h alcanzado durante toda la semana/i)).toBeInTheDocument()
-    expect(screen.getByText(/Hidratación: objetivo diario de 2 litros alcanzado durante toda la semana/i)).toBeInTheDocument()
+    expect(await screen.findByText(/Sueño: objetivo diario de 8 h alcanzado hasta hoy/i)).toBeInTheDocument()
+    expect(screen.getByText(/Hidratación: objetivo diario de 2 litros alcanzado hasta hoy/i)).toBeInTheDocument()
     expect(getSleepGoal).toHaveBeenCalledTimes(1)
     expect(getSleepRecords).toHaveBeenCalledTimes(1)
     expect(getHydrationGoal).toHaveBeenCalledTimes(1)
@@ -169,5 +175,24 @@ describe('WeeklyCongratulations', () => {
     await user.click(screen.getByRole('button', { name: 'Abrir felicitación semanal' }))
 
     expect(await screen.findByText('Tu siguiente logro te espera')).toBeInTheDocument()
+  })
+
+  it('evaluates the current week when a goal is achieved on Wednesday', async () => {
+    vi.setSystemTime(new Date(2026, 10, 25, 12, 0))
+    vi.mocked(getTrainingGoal).mockResolvedValue({
+      daysPerWeek: 3,
+      completedDays: 3,
+      remainingDays: 0,
+      weekStart: '2026-11-23',
+      weekEnd: '2026-11-29',
+      updatedAt: null,
+    })
+
+    const user = userEvent.setup()
+    render(<WeeklyCongratulations />)
+    await user.click(screen.getByRole('button', { name: 'Abrir felicitación semanal' }))
+
+    expect(await screen.findByText(/Actividad: 3 de 3 días cumplidos/i)).toBeInTheDocument()
+    expect(getTrainingGoal).toHaveBeenCalledWith('2026-11-25')
   })
 })

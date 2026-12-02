@@ -121,7 +121,7 @@ export function createApp({ db, demoUserId, corsOrigin }: AppConfig) {
     const evaluationDate = checkDate ?? today;
     const { weekStart, weekEnd } = getTrainingWeek(evaluationDate);
     const goal = findTrainingGoal(db, demoUserId);
-    const completedThrough = checkDate ? weekEnd : today;
+    const completedThrough = checkDate ? evaluationDate : today;
     const completedDays = countTrainingDays(db, demoUserId, weekStart, completedThrough);
     return {
       daysPerWeek: goal?.days_per_week ?? null,
