@@ -21,6 +21,7 @@ export default function SleepTrainingChart({ days }: SleepTrainingChartProps) {
 
   const chartDays = days.map((day) => ({
     ...day,
+    plottedHours: day.horasSueno > 0 ? day.horasSueno : null,
     trainingValue: day.entrenamiento ? 1 : 0,
   }))
 
@@ -100,7 +101,11 @@ export default function SleepTrainingChart({ days }: SleepTrainingChartProps) {
                     <dl>
                       <div>
                         <dt>Horas de sueño</dt>
-                        <dd>{formatSleepHours(day.horasSueno)} h</dd>
+                        <dd>
+                          {day.horasSueno > 0
+                            ? `${formatSleepHours(day.horasSueno)} h`
+                            : 'Sin registro'}
+                        </dd>
                       </div>
                       <div>
                         <dt>Entrenamiento</dt>
@@ -114,7 +119,7 @@ export default function SleepTrainingChart({ days }: SleepTrainingChartProps) {
             <Area
               yAxisId="hours"
               type="linear"
-              dataKey="horasSueno"
+              dataKey="plottedHours"
               name="Horas de sueño"
               stroke="#a71930"
               strokeWidth={2}
@@ -147,6 +152,23 @@ export default function SleepTrainingChart({ days }: SleepTrainingChartProps) {
           </ComposedChart>
         </ResponsiveContainer>
       </div>
+      <ul className="sr-only" aria-label="Valores exactos por fecha">
+        {days.map((day) => (
+          <li
+            key={day.fecha}
+            data-testid="sleep-training-data-row"
+            data-date={day.fecha}
+            data-hours-slept={day.horasSueno}
+            data-training={day.entrenamiento}
+          >
+            {formatSleepDate(day.fecha)}:{' '}
+            {day.horasSueno > 0
+              ? `${formatSleepHours(day.horasSueno)} horas de sueño`
+              : 'sin registro de sueño'}
+            ; entrenamiento: {day.entrenamiento ? 'sí' : 'no'}
+          </li>
+        ))}
+      </ul>
       <p className="sleep-training-chart-help" id={`${id}-help`}>
         Las horas de sueño y los días entrenados usan escalas diferenciadas.
         Puedes recorrer los datos con las flechas del teclado.

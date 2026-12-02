@@ -12,10 +12,12 @@ import type { SleepRecord } from '../types/sleep'
 import RegisterActivityPage from './RegisterActivityPage'
 
 const endpoint = 'http://localhost:3001/api/sleep'
+const sleepTrainingEndpoint = 'http://localhost:3001/api/sleep-training'
 const savedMessage = 'Horas de sueño registradas correctamente.'
 const fetchMock = vi.fn<typeof fetch>()
 const getMock = vi.fn<typeof fetch>()
 const postMock = vi.fn<typeof fetch>()
+const sleepTrainingMock = vi.fn<typeof fetch>()
 const jsonResponse = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
@@ -48,6 +50,10 @@ const noSleepGoal = {
 }
 const isSleepGoalRequest = (input: RequestInfo | URL) =>
   String(input instanceof Request ? input.url : input).includes('/api/sleep-goal')
+const isSleepTrainingRequest = (input: RequestInfo | URL) =>
+  String(input instanceof Request ? input.url : input).includes(
+    '/api/sleep-training',
+  )
 
 beforeEach(() => {
   // Only freeze Date: user events and async request settling keep real timers.
@@ -56,14 +62,14 @@ beforeEach(() => {
   fetchMock.mockReset()
   getMock.mockReset()
   postMock.mockReset()
+  sleepTrainingMock.mockReset()
   getMock.mockImplementation(async () => jsonResponse([]))
-  fetchMock.mockImplementation((input, init) =>
-    isSleepGoalRequest(input)
-      ? Promise.resolve(jsonResponse(noSleepGoal))
-      : init?.method === 'POST'
-        ? postMock(input, init)
-        : getMock(input, init),
-  )
+  sleepTrainingMock.mockImplementation(async () => jsonResponse([]))
+  fetchMock.mockImplementation((input, init) => {
+    if (isSleepGoalRequest(input)) return Promise.resolve(jsonResponse(noSleepGoal))
+    if (isSleepTrainingRequest(input)) return sleepTrainingMock(input, init)
+    return init?.method === 'POST' ? postMock(input, init) : getMock(input, init)
+  })
   vi.stubGlobal('fetch', fetchMock)
   vi.stubEnv('VITE_API_BASE_URL', '')
   // jsdom has no layout observer. Keep the real chart and its accessible table.
@@ -133,6 +139,67 @@ function expectStats(values: {
 }
 
 describe('Seguimiento de sueño en la aplicación', () => {
+  it(
+    'carga y muestra los totales agregados por fecha al abrir estadísticas',
+    async () => {
+      const user = userEvent.setup()
+      sleepTrainingMock.mockImplementation(async () =>
+        jsonResponse([
+          { fecha: '2026-10-10', horasSueno: 0, entrenamiento: true },
+          { fecha: '2026-10-11', horasSueno: 7.5, entrenamiento: false },
+        ]),
+      )
+      render(<RegisterActivityPage />)
+      expect(sleepTrainingMock).not.toHaveBeenCalled()
+
+      await openDashboard(user)
+      await waitFor(() => expect(sleepTrainingMock).toHaveBeenCalled())
+      expect(
+        screen.getByRole('region', {
+          name: 'Sueño y entrenamiento por fecha',
+        }),
+      ).toHaveTextContent('Preparando la gráfica combinada')
+      await vi.dynamicImportSettled()
+      expect(await screen.findByTestId('sleep-training-chart')).toBeVisible()
+      expect(sleepTrainingMock).toHaveBeenCalledWith(
+        sleepTrainingEndpoint,
+        expect.objectContaining({ method: 'GET' }),
+      )
+      expect(
+        screen.getAllByTestId('sleep-training-data-row').map((row) => [
+          row.getAttribute('data-date'),
+          row.getAttribute('data-hours-slept'),
+          row.getAttribute('data-training'),
+        ]),
+      ).toEqual([
+        ['2026-10-10', '0', 'true'],
+        ['2026-10-11', '7.5', 'false'],
+      ])
+      expect(
+        screen.getAllByTestId('sleep-training-data-row')[0],
+      ).toHaveTextContent('sin registro de sueño')
+    },
+    15_000,
+  )
+
+  it(
+    'muestra el estado vacío y no renderiza una gráfica sin datos agregados',
+    async () => {
+      const user = userEvent.setup()
+      sleepTrainingMock.mockResolvedValue(jsonResponse([]))
+      render(<RegisterActivityPage />)
+
+      await openDashboard(user)
+      expect(
+        await screen.findByText(
+          'Aún no hay datos de sueño o entrenamiento registrados para mostrar.',
+        ),
+      ).toBeVisible()
+      expect(screen.queryByTestId('sleep-training-chart')).toBeNull()
+    },
+    15_000,
+  )
+
   it('consulta solo al entrar en HU2 y conserva intactas las peticiones de HU1', async () => {
     const user = userEvent.setup()
     getMock.mockImplementation(async () => jsonResponse([currentRecord]))

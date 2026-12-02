@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { SleepRecord } from '../types/sleep'
+import type { SleepTrainingDay } from '../types/sleepTraining'
 import {
   filterSleepRecords,
+  filterSleepTrainingDays,
   formatSleepDate,
   formatSleepHours,
   summarizeSleep,
@@ -177,6 +179,31 @@ describe('filtering sleep records by local calendar day', () => {
       expect(() => filterSleepRecords([], '7', today)).toThrow(RangeError)
     },
   )
+})
+
+describe('filtering sleep and training days', () => {
+  const days: SleepTrainingDay[] = [
+    { fecha: '2026-10-12', horasSueno: 0, entrenamiento: true },
+    { fecha: '2026-10-11', horasSueno: 7.5, entrenamiento: false },
+    { fecha: '2026-10-05', horasSueno: 6, entrenamiento: true },
+    { fecha: '2026-10-04', horasSueno: 8, entrenamiento: false },
+  ]
+
+  it('uses the same inclusive 7- and 30-day windows without generating dates', () => {
+    expect(filterSleepTrainingDays(days, '7', '2026-10-11')).toEqual([
+      days[1],
+      days[2],
+    ])
+    expect(filterSleepTrainingDays(days, '30', '2026-10-11')).toEqual([
+      days[1],
+      days[2],
+      days[3],
+    ])
+  })
+
+  it('keeps the complete history only when requested', () => {
+    expect(filterSleepTrainingDays(days, 'all', '2026-10-11')).toEqual(days)
+  })
 })
 
 describe('sleep summary', () => {

@@ -1,4 +1,5 @@
 import type { SleepRecord } from '../types/sleep'
+import type { SleepTrainingDay } from '../types/sleepTraining'
 import { isRealCalendarDate } from './activityValidation'
 
 export type SleepPeriod = '7' | '30' | 'all'
@@ -99,6 +100,19 @@ export function filterSleepRecords(
   return records
     .filter((record) => record.sleepDate >= start && record.sleepDate <= today)
     .sort(compareChronologically)
+}
+
+export function filterSleepTrainingDays(
+  days: readonly SleepTrainingDay[],
+  period: SleepPeriod,
+  today: string,
+): SleepTrainingDay[] {
+  assertCalendarDate(today)
+
+  if (period === 'all') return [...days]
+
+  const start = subtractCalendarDays(today, period === '7' ? 6 : 29)
+  return days.filter((day) => day.fecha >= start && day.fecha <= today)
 }
 
 /** An average is per record, including multiple records on the same date. */

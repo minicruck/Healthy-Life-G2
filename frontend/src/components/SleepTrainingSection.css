@@ -1,0 +1,44 @@
+.sleep-training-section {
+  margin-top: 30px;
+}
+
+.sleep-training-section > h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.2px;
+}
+
+.sleep-training-section-empty,
+.sleep-training-section-error {
+  margin: 14px 0 0;
+  padding: 18px;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.sleep-training-section-empty {
+  border: 1px solid var(--line);
+  background: #f0eee7;
+  color: var(--muted);
+}
+
+.sleep-training-section-error {
+  border-left: 3px solid var(--red);
+  background: #fbefec;
+  color: var(--red-dark);
+}
+
+.sleep-training-section-error p {
+  margin: 0;
+}
+
+.sleep-training-section-error .sleep-retry {
+  margin-top: 12px;
+}
+
+@media (max-width: 600px) {
+  .sleep-training-section {
+    margin-top: 24px;
+  }
+}
