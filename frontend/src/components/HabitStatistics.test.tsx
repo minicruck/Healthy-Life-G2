@@ -113,17 +113,22 @@ describe('Estadísticas y evolución', () => {
     render(<RegisterActivityPage />)
 
     await openStatistics(user)
-    expect(await screen.findByText('1 día de 1 día')).toBeVisible()
+    expect(await screen.findByText('1 día de 4 días')).toBeVisible()
     expect(screen.getByText('6 h de 8 h')).toBeVisible()
     expect(screen.getByText('1,5 l de 2 l')).toBeVisible()
     for (const name of ['Actividad física', 'Sueño', 'Agua']) {
       expect(screen.getByRole('heading', { name })).toBeVisible()
     }
-    expect(screen.getByText('100 %')).toBeVisible()
+    expect(screen.getByText('25 %')).toBeVisible()
     expect(screen.getAllByText('75 %')).toHaveLength(2)
-    expect(screen.getAllByText('Objetivo completado')).toHaveLength(1)
+    expect(screen.queryByText('Objetivo completado')).not.toBeInTheDocument()
+    expect(screen.getByText('Te faltan 3 días')).toBeVisible()
     expect(screen.getByText('Te faltan 2 h')).toBeVisible()
     expect(screen.getByText('Te falta 0,5 l')).toBeVisible()
+    // La actividad mantiene su ámbito semanal; sueño y agua, el del período.
+    // «Hoy» aparece en el filtro de período y en las dos tarjetas con ese ámbito.
+    expect(screen.getByText('Esta semana')).toBeVisible()
+    expect(screen.getAllByText('Hoy')).toHaveLength(3)
   })
 
   it('recalcula los tres gráficos al cambiar el período y al filtrar por hábito', async () => {
@@ -131,7 +136,7 @@ describe('Estadísticas y evolución', () => {
     mockStatistics()
     render(<RegisterActivityPage />)
     await openStatistics(user)
-    await screen.findByText('1 día de 1 día')
+    await screen.findByText('1 día de 4 días')
 
     await user.click(screen.getByRole('button', { name: 'Últimos 7 días' }))
     expect(screen.getByText('1 día de 4 días')).toBeVisible()
@@ -162,7 +167,9 @@ describe('Estadísticas y evolución', () => {
     expect(screen.getByText('+1 l por encima del objetivo')).toBeVisible()
     expect(screen.getByText('9 h de 8 h')).toBeVisible()
     expect(screen.getByText('+1 h por encima del objetivo')).toBeVisible()
-    expect(screen.getAllByText('Objetivo completado')).toHaveLength(3)
+    // La actividad sigue en 1 de 4 días: una sesión no completa el objetivo semanal.
+    expect(screen.getByText('1 día de 4 días')).toBeVisible()
+    expect(screen.getAllByText('Objetivo completado')).toHaveLength(2)
   })
 
   it('explica cuándo no hay datos suficientes en lugar de dibujar gráficos vacíos', async () => {

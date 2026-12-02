@@ -97,7 +97,7 @@ function HabitCard({ progress, periodLabel, onOpenSection }: HabitCardProps) {
     <figure className="statistics-card">
       <figcaption className="statistics-card-heading">
         <h3>{label}</h3>
-        <span>{periodLabel}</span>
+        <span>{progress.scope === 'week' ? 'Esta semana' : periodLabel}</span>
       </figcaption>
       {goal === null ? (
         <div className="statistics-card-missing">
@@ -366,11 +366,13 @@ export default function HabitStatistics({
                 ))}
               </div>
               <p className="statistics-note">
-                El objetivo de entrenamiento (días por semana) se reparte entre
-                los días del período; el mínimo de sueño y la meta de agua se
-                multiplican por esos días. El anillo interior llega hasta la
-                meta y el exterior muestra lo que la supera; un objetivo
-                completado sigue creciendo si hay más registros.
+                El objetivo de entrenamiento se mide por semanas naturales, de
+                lunes a domingo, así que su tarjeta mantiene el progreso de la
+                semana aunque el período sea «Hoy». El mínimo de sueño y la meta
+                de agua se multiplican por los días del período. El anillo
+                interior llega hasta la meta y el exterior muestra lo que la
+                supera; un objetivo completado sigue creciendo si hay más
+                registros.
               </p>
             </div>
           )}

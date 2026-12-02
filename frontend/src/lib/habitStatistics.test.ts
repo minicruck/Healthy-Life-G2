@@ -6,6 +6,7 @@ import {
   formatPercent,
   formatUnit,
   periodDays,
+  startOfTrainingWeek,
   summarizeHabitProgress,
   type HabitProgressInput,
 } from './habitStatistics'
@@ -57,7 +58,7 @@ function input(
 }
 
 describe('Estadísticas de hábitos frente a los objetivos', () => {
-  it('compara el día en curso con cada objetivo y suma los registros reales', () => {
+  it('compara el día con cada meta diaria y la semana con el objetivo de entrenamiento', () => {
     const summary = summarizeHabitProgress(
       input({
         activities: [activity(1, '2026-10-11'), activity(2, '2026-10-11')],
@@ -68,21 +69,24 @@ describe('Estadísticas de hábitos frente a los objetivos', () => {
 
     expect(summary.fromDate).toBe('2026-10-11')
     expect(summary.toDate).toBe('2026-10-11')
+    expect(summary.weekStart).toBe('2026-10-05')
     expect(summary.days).toBe(1)
     expect(summary.records).toBe(5)
     expect(summary.habits).toEqual([
       {
         key: 'activity',
+        scope: 'week',
         value: 1,
-        goal: 1,
+        goal: 4,
         unit: 'días',
         records: 2,
-        percent: 100,
-        complete: true,
+        percent: 25,
+        complete: false,
         extra: 0,
       },
       {
         key: 'sleep',
+        scope: 'period',
         value: 13,
         goal: 8,
         unit: 'h',
@@ -93,6 +97,7 @@ describe('Estadísticas de hábitos frente a los objetivos', () => {
       },
       {
         key: 'water',
+        scope: 'period',
         value: 1.5,
         goal: 2,
         unit: 'l',
@@ -104,7 +109,7 @@ describe('Estadísticas de hábitos frente a los objetivos', () => {
     ])
   })
 
-  it('recalcula los objetivos al cambiar el período e ignora fechas futuras', () => {
+  it('mantiene el objetivo semanal de actividad al cambiar de período', () => {
     const records = {
       activities: [
         activity(1, '2026-10-05'),
@@ -115,6 +120,15 @@ describe('Estadísticas de hábitos frente a los objetivos', () => {
       sleep: [sleep(1, '2026-10-11', 6), sleep(2, '2026-10-01', 7)],
       water: [water(1, '2026-10-11', 1500), water(2, '2026-09-20', 500)],
     }
+
+    const today = summarizeHabitProgress(input({ ...records }))
+    expect(today.fromDate).toBe('2026-10-11')
+    expect(today.habits[0]).toMatchObject({
+      value: 3,
+      goal: 4,
+      percent: 75,
+      complete: false,
+    })
 
     const week = summarizeHabitProgress(input({ ...records, period: '7' }))
     expect(week.fromDate).toBe('2026-10-05')
@@ -127,12 +141,34 @@ describe('Estadísticas de hábitos frente a los objetivos', () => {
 
     const month = summarizeHabitProgress(input({ ...records, period: '30' }))
     expect(month.fromDate).toBe('2026-09-12')
+    expect(month.weekStart).toBe('2026-10-05')
     expect(month.habits.map(({ value, goal }) => [value, goal])).toEqual([
-      [3, 17],
+      [3, 4],
       [13, 240],
       [2, 60],
     ])
     expect(periodDays('30')).toBe(30)
+  })
+
+  it('cuenta solo los días de la semana natural para la actividad', () => {
+    const summary = summarizeHabitProgress(
+      input({
+        activities: [
+          activity(1, '2026-10-05'),
+          activity(2, '2026-10-07'),
+          activity(3, '2026-09-30'),
+        ],
+        today: '2026-10-09',
+      }),
+    )
+    expect(summary.weekStart).toBe('2026-10-05')
+    expect(summary.habits[0]).toMatchObject({
+      value: 2,
+      goal: 4,
+      percent: 50,
+      complete: false,
+      records: 2,
+    })
   })
 
   it('resta días de calendario sin desplazarse de mes ni de año', () => {
@@ -140,6 +176,12 @@ describe('Estadísticas de hábitos frente a los objetivos', () => {
       input({ today: '2026-03-01', period: '30' }),
     )
     expect(summary.fromDate).toBe('2026-01-31')
+  })
+
+  it('calcula el lunes de la semana natural, incluso al cambiar de año', () => {
+    expect(startOfTrainingWeek('2026-10-11')).toBe('2026-10-05')
+    expect(startOfTrainingWeek('2026-10-05')).toBe('2026-10-05')
+    expect(startOfTrainingWeek('2026-01-01')).toBe('2025-12-29')
   })
 
   it('no inventa avance ni porcentaje cuando falta un objetivo', () => {

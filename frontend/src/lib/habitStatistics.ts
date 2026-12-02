@@ -7,6 +7,8 @@ import { subtractCalendarDays } from './sleepStatistics'
 export type StatisticsPeriod = 'today' | '7' | '30'
 export type HabitKey = 'activity' | 'sleep' | 'water'
 export type HabitUnit = 'días' | 'h' | 'l'
+/** La actividad se mide por semana natural; sueño y agua, por período. */
+export type HabitScope = 'week' | 'period'
 
 const PERIOD_DAYS: Record<StatisticsPeriod, number> = {
   today: 1,
@@ -31,12 +33,13 @@ export interface HabitProgressInput {
 
 export interface HabitProgress {
   key: HabitKey
-  /** Horas, litros o días con actividad dentro del período. */
+  scope: HabitScope
+  /** Días con actividad de la semana, horas o litros del período. */
   value: number
-  /** Objetivo repartido entre los días del período; null si no está definido. */
+  /** Meta del hábito; null si no está definido. */
   goal: number | null
   unit: HabitUnit
-  /** Registros incluidos; en actividad, sesiones y no fechas distintas. */
+  /** Registros del mismo ámbito que el avance; en actividad, sesiones. */
   records: number
   /** Avance respecto al objetivo; con valor 0 no hay división. */
   percent: number | null
@@ -49,6 +52,8 @@ export interface HabitStatisticsSummary {
   fromDate: string
   toDate: string
   days: number
+  /** Lunes de la semana natural que contiene `today`. */
+  weekStart: string
   habits: HabitProgress[]
   /** Suma de registros de los tres hábitos dentro del período. */
   records: number
@@ -60,21 +65,25 @@ function assertCalendarDate(value: string): void {
   }
 }
 
-/**
- * El objetivo semanal de entrenamiento se reparte entre los días del período y
- * nunca baja de un día. Sueño y agua se multiplican por esos mismos días.
- */
-function periodGoal(
-  daily: number | null,
-  days: number,
-  weekly = false,
-): number | null {
+/** Sueño y agua son metas diarias: se multiplican por los días del período. */
+function periodGoal(daily: number | null, days: number): number | null {
   if (daily === null) return null
-  return weekly ? Math.max(1, Math.round((daily * days) / 7)) : daily * days
+  return daily * days
+}
+
+/** Semana natural de lunes a domingo, igual que el objetivo de entrenamiento. */
+export function startOfTrainingWeek(date: string): string {
+  assertCalendarDate(date)
+  const [year, month, day] = date.split('-').map(Number)
+  // 0 es domingo; el lunes abre la semana.
+  const daysAfterMonday =
+    (new Date(Date.UTC(year, month - 1, day)).getUTCDay() + 6) % 7
+  return subtractCalendarDays(date, daysAfterMonday)
 }
 
 function progressFor(
   key: HabitKey,
+  scope: HabitScope,
   value: number,
   goal: number | null,
   unit: HabitUnit,
@@ -83,6 +92,7 @@ function progressFor(
   const complete = goal !== null && value >= goal - 1e-9
   return {
     key,
+    scope,
     value,
     goal,
     unit,
@@ -93,7 +103,7 @@ function progressFor(
   }
 }
 
-/** Solo cuenta los registros del período, sin inventar datos para días vacíos. */
+/** Solo cuenta registros reales, sin inventar datos para días vacíos. */
 export function summarizeHabitProgress(
   input: HabitProgressInput,
 ): HabitStatisticsSummary {
@@ -104,11 +114,15 @@ export function summarizeHabitProgress(
   const fromDate = subtractCalendarDays(today, days - 1)
   const within = (date: string) => date >= fromDate && date <= today
 
-  const activityRecords = input.activities.filter((record) =>
-    within(record.activityDate),
+  // El objetivo de entrenamiento es semanal, así que su avance también lo es:
+  // nunca se convierte en una meta diaria al filtrar por «Hoy».
+  const weekStart = startOfTrainingWeek(today)
+  const activityWeek = input.activities.filter(
+    (record) =>
+      record.activityDate >= weekStart && record.activityDate <= today,
   )
   const activityDays = new Set(
-    activityRecords.map((record) => record.activityDate),
+    activityWeek.map((record) => record.activityDate),
   ).size
   const sleepRecords = input.sleep.filter((record) => within(record.sleepDate))
   const sleepHours = sleepRecords.reduce(
@@ -125,17 +139,23 @@ export function summarizeHabitProgress(
     fromDate,
     toDate: today,
     days,
-    records: activityRecords.length + sleepRecords.length + waterRecords.length,
+    weekStart,
+    records:
+      input.activities.filter((record) => within(record.activityDate)).length +
+      sleepRecords.length +
+      waterRecords.length,
     habits: [
       progressFor(
         'activity',
+        'week',
         activityDays,
-        periodGoal(input.trainingDaysPerWeek, days, true),
+        input.trainingDaysPerWeek,
         'días',
-        activityRecords.length,
+        activityWeek.length,
       ),
       progressFor(
         'sleep',
+        'period',
         sleepHours,
         periodGoal(input.sleepMinHours, days),
         'h',
@@ -143,6 +163,7 @@ export function summarizeHabitProgress(
       ),
       progressFor(
         'water',
+        'period',
         waterLiters,
         periodGoal(input.hydrationLitersPerDay, days),
         'l',
