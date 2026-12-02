@@ -10,17 +10,10 @@ import {
   YAxis,
 } from 'recharts'
 import { formatSleepDate, formatSleepHours } from '../lib/sleepStatistics'
+import type { SleepTrainingDay } from '../types/sleepTraining'
 import './SleepTrainingChart.css'
 
-export interface SleepTrainingChartDay {
-  fecha: string
-  horasSueno: number
-  entrenamiento: boolean
-}
-
-type SleepTrainingChartProps = {
-  days: SleepTrainingChartDay[]
-}
+type SleepTrainingChartProps = { days: SleepTrainingDay[] }
 
 export default function SleepTrainingChart({ days }: SleepTrainingChartProps) {
   const id = useId()
