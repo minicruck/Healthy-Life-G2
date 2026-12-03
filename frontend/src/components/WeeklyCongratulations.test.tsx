@@ -66,14 +66,14 @@ afterEach(() => {
 
 describe('WeeklyCongratulations', () => {
   it('uses the configurable Monday noon schedule', () => {
-    expect(isCongratulationTime(new Date(2026, 10, 23, 12, 0))).toBe(true)
-    expect(isCongratulationTime(new Date(2026, 10, 24, 12, 0))).toBe(false)
+    expect(isCongratulationTime(new Date('2026-11-23T11:00:00.000Z'))).toBe(true)
+    expect(isCongratulationTime(new Date('2026-11-24T11:00:00.000Z'))).toBe(false)
   })
 
   it('recovers missed Monday scheduling and includes Sunday', () => {
-    expect(isScheduleRecoveryTime(new Date(2026, 10, 23, 12, 1))).toBe(true)
-    expect(isScheduleRecoveryTime(new Date(2026, 10, 29, 12, 0))).toBe(true)
-    expect(isScheduleRecoveryTime(new Date(2026, 10, 23, 11, 59))).toBe(false)
+    expect(isScheduleRecoveryTime(new Date('2026-11-23T11:01:00.000Z'))).toBe(true)
+    expect(isScheduleRecoveryTime(new Date('2026-11-29T11:00:00.000Z'))).toBe(true)
+    expect(isScheduleRecoveryTime(new Date('2026-11-23T10:59:00.000Z'))).toBe(false)
   })
 
   it('reloads sleep and water goals before showing manual achievements', async () => {
@@ -178,7 +178,7 @@ describe('WeeklyCongratulations', () => {
   })
 
   it('evaluates the current week when a goal is achieved on Wednesday', async () => {
-    vi.setSystemTime(new Date(2026, 10, 25, 12, 0))
+    vi.setSystemTime(new Date('2026-11-25T11:00:00.000Z'))
     vi.mocked(getTrainingGoal).mockResolvedValue({
       daysPerWeek: 3,
       completedDays: 3,
