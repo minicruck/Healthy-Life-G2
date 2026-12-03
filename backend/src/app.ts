@@ -9,18 +9,24 @@ import cors from "cors";
 import type { DatabaseSync } from "node:sqlite";
 import {
   findHydrationGoal,
+  findSleepQualityByDate,
   insertActivity,
+  updateActivity,
+  deleteActivity,
   insertSleep,
   insertWater,
   listActivities,
   listSleep,
   listSleepTrainingDays,
+  listSleepQuality,
   listWater,
   findSleep,
   updateSleep,
   getWaterTotal,
   saveHydrationGoal,
+  saveSleepQuality,
   type ActivityRow,
+  type SleepQualityRow,
   type SleepRow,
   type WaterRow,
 } from "./db.ts";
@@ -28,7 +34,9 @@ import {
   parseSleepId,
   validateHydrationGoal,
   validateNewActivity,
+  validateActivityUpdate,
   validateNewSleep,
+  validateNewSleepQuality,
   validateNewWater,
   validateSleepUpdate,
 } from "./validation.ts";
@@ -58,6 +66,7 @@ function toApi(row: ActivityRow) {
     activityType: row.activity_type,
     activityDate: row.activity_date,
     notes: row.notes,
+    intensity: row.intensity ?? null,
     createdAt: row.created_at,
   };
 }
@@ -82,6 +91,17 @@ function waterToApi(row: WaterRow) {
     amountMl: row.amount_ml,
     consumedDate: row.consumed_date,
     createdAt: row.created_at,
+  };
+}
+
+function sleepQualityToApi(row: SleepQualityRow) {
+  return {
+    id: row.id,
+    sleepDate: row.sleep_date,
+    rating: row.rating,
+    notes: row.notes,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
   };
 }
 
@@ -185,6 +205,39 @@ export function createApp({ db, demoUserId, corsOrigin }: AppConfig) {
     res.json(listActivities(db, demoUserId).map(toApi));
   });
 
+  // HU7 — Se validan los campos editables, sin exigir nuevos campos de alta.
+  app.patch("/api/activities/:id", (req, res) => {
+    const id = parseSleepId(req.params.id);
+    if (id === null) {
+      res.status(400).json(errorBody("VALIDATION_ERROR", "El identificador de la actividad no es válido."));
+      return;
+    }
+    const result = validateActivityUpdate(req.body);
+    if (!result.ok) {
+      res.status(400).json(errorBody("VALIDATION_ERROR", result.message));
+      return;
+    }
+    const row = updateActivity(db, id, { userId: demoUserId, ...result.value });
+    if (!row) {
+      res.status(404).json(errorBody("NOT_FOUND", "No se encuentra la actividad."));
+      return;
+    }
+    res.json(toApi(row));
+  });
+
+  app.delete("/api/activities/:id", (req, res) => {
+    const id = parseSleepId(req.params.id);
+    if (id === null) {
+      res.status(400).json(errorBody("VALIDATION_ERROR", "El identificador de la actividad no es válido."));
+      return;
+    }
+    if (!deleteActivity(db, demoUserId, id)) {
+      res.status(404).json(errorBody("NOT_FOUND", "No se encuentra la actividad."));
+      return;
+    }
+    res.status(204).end();
+  });
+
   // HU2 — Registrar horas de sueño. La identidad la proporciona el servidor.
   app.post("/api/sleep", (req, res) => {
     const result = validateNewSleep(req.body);
@@ -244,6 +297,57 @@ export function createApp({ db, demoUserId, corsOrigin }: AppConfig) {
       return;
     }
     res.json(sleepToApi(row));
+  });
+
+  // Calidad del sueño — registrar sensación de calidad (1 a 5) y comentario por noche.
+  app.get("/api/sleep-quality", (req, res) => {
+    const date = req.query.date;
+    if (typeof date === "string") {
+      const record = findSleepQualityByDate(db, demoUserId, date);
+      res.json({
+        exists: record !== undefined,
+        record: record ? sleepQualityToApi(record) : null,
+      });
+      return;
+    }
+    res.json(listSleepQuality(db, demoUserId).map(sleepQualityToApi));
+  });
+
+  app.post("/api/sleep-quality", (req, res) => {
+    const result = validateNewSleepQuality(req.body);
+    if (!result.ok) {
+      res.status(400).json(errorBody("VALIDATION_ERROR", result.message));
+      return;
+    }
+
+    const existing = findSleepQualityByDate(
+      db,
+      demoUserId,
+      result.value.sleepDate,
+    );
+    if (existing && !result.value.overwrite) {
+      res.status(409).json({
+        error: {
+          code: "ALREADY_EXISTS",
+          message:
+            "Ya existe una valoración para esta noche. ¿Deseas sustituirla?",
+        },
+        existing: sleepQualityToApi(existing),
+      });
+      return;
+    }
+
+    const saved = saveSleepQuality(db, {
+      userId: demoUserId,
+      sleepDate: result.value.sleepDate,
+      rating: result.value.rating,
+      notes: result.value.notes,
+    });
+
+    res.status(saved.replaced ? 200 : 201).json({
+      ...sleepQualityToApi(saved.row),
+      replaced: saved.replaced,
+    });
   });
 
   // HU3 — Registrar consumo diario de agua.

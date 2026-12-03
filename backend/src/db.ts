@@ -13,6 +13,8 @@ export interface ActivityRow {
   activity_date: string;
   notes: string | null;
   created_at: string;
+  /** HU4: NULL en registros anteriores a la HU4 (no se inventa su intensidad). */
+  intensity: string | null;
 }
 
 export interface NewActivity {
@@ -20,6 +22,7 @@ export interface NewActivity {
   activityType: string;
   activityDate: string;
   notes: string | null;
+  intensity: string;
 }
 
 export interface SleepRow {
@@ -73,6 +76,14 @@ export function openDatabase(path: string): DatabaseSync {
       created_at    TEXT    NOT NULL
     )
   `);
+  // HU4 — Intensidad del entrenamiento. Tabla aparte (1:1 con activities) para no
+  // alterar el esquema ni las filas de activities: migración puramente aditiva.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS activity_intensity (
+      activity_id INTEGER PRIMARY KEY REFERENCES activities(id),
+      intensity   TEXT    NOT NULL CHECK (intensity IN ('low', 'moderate', 'high'))
+    )
+  `);
   // Migración aditiva: conserva la tabla activities y sus registros existentes.
   db.exec(`
     CREATE TABLE IF NOT EXISTS sleep_records (
@@ -119,6 +130,19 @@ export function openDatabase(path: string): DatabaseSync {
       user_id    TEXT PRIMARY KEY,
       min_hours  REAL NOT NULL CHECK (min_hours > 0 AND min_hours <= 24),
       updated_at TEXT NOT NULL
+    )
+  `);
+  // Calidad del sueño — una valoración (1 a 5) y comentario opcional por noche y usuario.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS sleep_quality (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id     TEXT    NOT NULL,
+      sleep_date  TEXT    NOT NULL,
+      rating      INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+      notes       TEXT,
+      created_at  TEXT    NOT NULL,
+      updated_at  TEXT    NOT NULL,
+      UNIQUE(user_id, sleep_date)
     )
   `);
   return db;
@@ -233,27 +257,83 @@ export function saveHydrationGoal(
   return findHydrationGoal(db, userId)!;
 }
 
+const ACTIVITY_SELECT = `
+  SELECT a.*, ai.intensity AS intensity
+  FROM activities a
+  LEFT JOIN activity_intensity ai ON ai.activity_id = a.id`;
+
 export function insertActivity(db: DatabaseSync, a: NewActivity): ActivityRow {
   const createdAt = new Date().toISOString();
-  const result = db
-    .prepare(
-      `INSERT INTO activities (user_id, activity_type, activity_date, notes, created_at)
-       VALUES (?, ?, ?, ?, ?)`
-    )
-    .run(a.userId, a.activityType, a.activityDate, a.notes, createdAt);
-
-  return db
-    .prepare(`SELECT * FROM activities WHERE id = ?`)
-    .get(Number(result.lastInsertRowid)) as unknown as ActivityRow;
+  // La actividad y su intensidad se guardan juntas o no se guarda ninguna (CA1).
+  db.exec("BEGIN");
+  try {
+    const result = db
+      .prepare(
+        `INSERT INTO activities (user_id, activity_type, activity_date, notes, created_at)
+         VALUES (?, ?, ?, ?, ?)`
+      )
+      .run(a.userId, a.activityType, a.activityDate, a.notes, createdAt);
+    const id = Number(result.lastInsertRowid);
+    db.prepare(`INSERT INTO activity_intensity (activity_id, intensity) VALUES (?, ?)`)
+      .run(id, a.intensity);
+    db.exec("COMMIT");
+    return db
+      .prepare(`${ACTIVITY_SELECT} WHERE a.id = ?`)
+      .get(id) as unknown as ActivityRow;
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
 }
 
 export function listActivities(db: DatabaseSync, userId: string): ActivityRow[] {
   return db
     .prepare(
-      `SELECT * FROM activities WHERE user_id = ?
-       ORDER BY activity_date DESC, id DESC`
+      `${ACTIVITY_SELECT} WHERE a.user_id = ?
+       ORDER BY a.activity_date DESC, a.id DESC`
     )
     .all(userId) as unknown as ActivityRow[];
+}
+
+// HU7: actividad e intensidad se actualizan juntas, sin cambiar identidad ni fecha de alta.
+export function updateActivity(
+  db: DatabaseSync, id: number,
+  a: Pick<NewActivity, "userId" | "activityType" | "activityDate" | "notes"> & { intensity?: string }
+): ActivityRow | undefined {
+  db.exec("BEGIN");
+  try {
+    const result = db.prepare(`UPDATE activities SET activity_type = ?, activity_date = ?, notes = ?
+      WHERE id = ? AND user_id = ?`).run(a.activityType, a.activityDate, a.notes, id, a.userId);
+    if (Number(result.changes) === 0) {
+      db.exec("COMMIT");
+      return undefined;
+    }
+    if (a.intensity !== undefined) {
+      db.prepare(`INSERT INTO activity_intensity (activity_id, intensity) VALUES (?, ?)
+        ON CONFLICT(activity_id) DO UPDATE SET intensity = excluded.intensity`).run(id, a.intensity);
+    }
+    const row = db.prepare(`${ACTIVITY_SELECT} WHERE a.id = ? AND a.user_id = ?`)
+      .get(id, a.userId) as unknown as ActivityRow;
+    db.exec("COMMIT");
+    return row;
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+}
+
+export function deleteActivity(db: DatabaseSync, userId: string, id: number): boolean {
+  db.exec("BEGIN");
+  try {
+    db.prepare(`DELETE FROM activity_intensity WHERE activity_id IN
+      (SELECT id FROM activities WHERE id = ? AND user_id = ?)`).run(id, userId);
+    const result = db.prepare("DELETE FROM activities WHERE id = ? AND user_id = ?").run(id, userId);
+    db.exec("COMMIT");
+    return Number(result.changes) === 1;
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
 }
 
 export function insertSleep(db: DatabaseSync, sleep: NewSleep): SleepRow {
@@ -368,3 +448,74 @@ export function getWaterTotal(
     .get(userId, consumedDate) as { total_ml: number };
   return row.total_ml;
 }
+
+export interface SleepQualityRow {
+  id: number;
+  user_id: string;
+  sleep_date: string;
+  rating: number;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface NewSleepQuality {
+  userId: string;
+  sleepDate: string;
+  rating: number;
+  notes: string | null;
+}
+
+export function findSleepQualityByDate(
+  db: DatabaseSync,
+  userId: string,
+  sleepDate: string,
+): SleepQualityRow | undefined {
+  return db
+    .prepare("SELECT * FROM sleep_quality WHERE user_id = ? AND sleep_date = ?")
+    .get(userId, sleepDate) as unknown as SleepQualityRow | undefined;
+}
+
+export function listSleepQuality(
+  db: DatabaseSync,
+  userId: string,
+): SleepQualityRow[] {
+  return db
+    .prepare(
+      `SELECT * FROM sleep_quality WHERE user_id = ?
+       ORDER BY sleep_date DESC, id DESC`,
+    )
+    .all(userId) as unknown as SleepQualityRow[];
+}
+
+export function saveSleepQuality(
+  db: DatabaseSync,
+  data: NewSleepQuality,
+): { row: SleepQualityRow; replaced: boolean } {
+  const existing = findSleepQualityByDate(db, data.userId, data.sleepDate);
+  const now = new Date().toISOString();
+
+  if (existing) {
+    db.prepare(
+      `UPDATE sleep_quality
+       SET rating = ?, notes = ?, updated_at = ?
+       WHERE user_id = ? AND sleep_date = ?`,
+    ).run(data.rating, data.notes, now, data.userId, data.sleepDate);
+    const updated = findSleepQualityByDate(db, data.userId, data.sleepDate)!;
+    return { row: updated, replaced: true };
+  }
+
+  const result = db
+    .prepare(
+      `INSERT INTO sleep_quality (user_id, sleep_date, rating, notes, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    )
+    .run(data.userId, data.sleepDate, data.rating, data.notes, now, now);
+
+  const row = db
+    .prepare("SELECT * FROM sleep_quality WHERE id = ?")
+    .get(Number(result.lastInsertRowid)) as unknown as SleepQualityRow;
+
+  return { row, replaced: false };
+}
+

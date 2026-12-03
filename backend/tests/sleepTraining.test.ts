@@ -44,10 +44,12 @@ test("agrega horas y entrenamiento en la unión cronológica de fechas", async (
   await request(app).post("/api/activities").send({
     activityType: "walking",
     activityDate: yesterday,
+    intensity: "moderate",
   });
   await request(app).post("/api/activities").send({
     activityType: "gym",
     activityDate: today,
+    intensity: "moderate",
   });
   await request(app).post("/api/sleep").send({
     sleepDate: twoDaysAgo,
@@ -84,6 +86,7 @@ test("no incluye los registros de otros usuarios", async () => {
   await request(otherApp).post("/api/activities").send({
     activityType: "running",
     activityDate: date,
+    intensity: "moderate",
   });
 
   assert.deepEqual((await request(app).get("/api/sleep-training")).body, []);

@@ -4,9 +4,14 @@ import { getMadridToday } from "./sleepCalendar.ts";
 
 export const ACTIVITY_TYPES = ["walking", "running", "cycling", "gym", "other"] as const;
 export const NOTES_MAX_LENGTH = 500;
+/** HU4 — Niveles de intensidad percibida del entrenamiento (docs/hu4-api.md). */
+export const INTENSITY_LEVELS = ["low", "moderate", "high"] as const;
 
 export type ValidationResult =
-  | { ok: true; value: { activityType: string; activityDate: string; notes: string | null } }
+  | {
+      ok: true;
+      value: { activityType: string; activityDate: string; notes: string | null; intensity: string };
+    }
   | { ok: false; message: string };
 
 function isRealDate(value: string): boolean {
@@ -21,7 +26,11 @@ function isRealDate(value: string): boolean {
   );
 }
 
-export function validateNewActivity(body: unknown): ValidationResult {
+type ActivityFieldsResult =
+  | { ok: true; value: { activityType: string; activityDate: string; notes: string | null } }
+  | { ok: false; message: string };
+
+function validateActivityFields(body: unknown): ActivityFieldsResult {
   if (typeof body !== "object" || body === null || Array.isArray(body)) {
     return { ok: false, message: "El cuerpo de la petición debe ser un objeto JSON." };
   }
@@ -51,6 +60,37 @@ export function validateNewActivity(body: unknown): ValidationResult {
   }
 
   return { ok: true, value: { activityType, activityDate, notes: cleanNotes } };
+}
+
+export function validateNewActivity(body: unknown): ValidationResult {
+  const fields = validateActivityFields(body);
+  if (!fields.ok) return fields;
+  const { intensity } = body as Record<string, unknown>;
+
+  // HU4 CA3: no se guarda un entrenamiento sin una intensidad válida.
+  if (typeof intensity !== "string" || !(INTENSITY_LEVELS as readonly string[]).includes(intensity)) {
+    return {
+      ok: false,
+      message: `Selecciona una intensidad válida. Valores permitidos: ${INTENSITY_LEVELS.join(", ")}.`,
+    };
+  }
+
+  return { ok: true, value: { ...fields.value, intensity } };
+}
+
+type ActivityUpdateResult =
+  | { ok: true; value: { activityType: string; activityDate: string; notes: string | null; intensity?: string } }
+  | { ok: false; message: string };
+
+export function validateActivityUpdate(body: unknown): ActivityUpdateResult {
+  const fields = validateActivityFields(body);
+  if (!fields.ok) return fields;
+  const { intensity } = body as Record<string, unknown>;
+  if (intensity === undefined) return fields;
+  if (typeof intensity !== "string" || !(INTENSITY_LEVELS as readonly string[]).includes(intensity)) {
+    return { ok: false, message: "Selecciona una intensidad válida." };
+  }
+  return { ok: true, value: { ...fields.value, intensity } };
 }
 
 export const SLEEP_TYPES = ["night", "nap", "other"] as const;
@@ -221,3 +261,70 @@ export function validateNewWater(body: unknown): WaterValidationResult {
   }
   return { ok: true, value: { amountMl } };
 }
+
+export interface SleepQualityInput {
+  sleepDate: string;
+  rating: number;
+  notes: string | null;
+  overwrite: boolean;
+}
+
+export type SleepQualityValidationResult =
+  | { ok: true; value: SleepQualityInput }
+  | { ok: false; message: string };
+
+export function validateNewSleepQuality(
+  body: unknown,
+  now = new Date(),
+): SleepQualityValidationResult {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    return { ok: false, message: "El cuerpo de la petición debe ser un objeto JSON." };
+  }
+  const { sleepDate, rating, notes, overwrite } = body as Record<string, unknown>;
+
+  if (typeof sleepDate !== "string" || !isRealSleepDate(sleepDate)) {
+    return { ok: false, message: "La fecha de la noche de descanso no es válida." };
+  }
+
+  if (sleepDate > getMadridToday(now)) {
+    return { ok: false, message: "No puedes registrar la calidad del sueño para una fecha futura." };
+  }
+
+  if (
+    typeof rating !== "number" ||
+    !Number.isInteger(rating) ||
+    rating < 1 ||
+    rating > 5
+  ) {
+    return {
+      ok: false,
+      message: "La valoración es obligatoria y debe ser un número entero entre 1 y 5.",
+    };
+  }
+
+  let cleanNotes: string | null = null;
+  if (notes !== undefined && notes !== null) {
+    if (typeof notes !== "string") {
+      return { ok: false, message: "El comentario debe ser texto." };
+    }
+    const trimmed = notes.trim();
+    if (trimmed.length > 200) {
+      return {
+        ok: false,
+        message: "El comentario no puede superar los 200 caracteres.",
+      };
+    }
+    cleanNotes = trimmed === "" ? null : trimmed;
+  }
+
+  return {
+    ok: true,
+    value: {
+      sleepDate,
+      rating,
+      notes: cleanNotes,
+      overwrite: overwrite === true,
+    },
+  };
+}
+
