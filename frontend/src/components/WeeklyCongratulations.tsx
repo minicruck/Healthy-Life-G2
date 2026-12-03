@@ -151,21 +151,30 @@ export function isScheduleRecoveryTime(now: Date) {
 export default function WeeklyCongratulations({
   automaticScheduleCheck = import.meta.env.MODE !== 'test' &&
     import.meta.env.VITE_DISABLE_WEEKLY_CONGRATULATIONS !== 'true',
+  activityRevision = 0,
 }: {
   automaticScheduleCheck?: boolean
+  activityRevision?: number
 } = {}) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [completed, setCompleted] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
+  const automaticInFlight = useRef(false)
+  const automaticQueued = useRef(false)
+  const previousActivityRevision = useRef(activityRevision)
 
-  async function loadAchievements(): Promise<{ goals: string[]; allFailed: boolean }> {
+  async function loadAchievements() {
     setLoading(true)
     setError(null)
 
     const now = new Date()
-    const weekDates = getWeekDates(now)
+    const previousWeek = new Date(
+      madridUtcDate(now).getTime() - 7 * 24 * 60 * 60 * 1000 + 12 * 60 * 60 * 1000,
+    )
+    const previousWeekDates = getWeekDates(previousWeek)
+    const weeks = [previousWeek, now]
     const evaluationDate = madridUtcDate(now).toISOString().slice(0, 10)
     const results = await Promise.allSettled([
       getTrainingGoal(evaluationDate),
@@ -173,81 +182,95 @@ export default function WeeklyCongratulations({
       getSleepRecords(),
       getHydrationGoal(),
       listWaterEntries(),
+      getTrainingGoal(previousWeekDates[6]),
     ])
 
-    const goals: string[] = []
+    const goals: { message: string; meta: string; date: Date }[] = []
 
-    if (
-      results[0].status === 'fulfilled' &&
-      results[0].value.daysPerWeek !== null &&
-      results[0].value.remainingDays === 0 &&
-      !isAcknowledged('activity', now)
-    ) {
-      const training = results[0].value
-      goals.push(`Actividad: ${training.completedDays} de ${training.daysPerWeek} días cumplidos`)
-    }
-
-    if (results[1].status === 'fulfilled' && results[2].status === 'fulfilled') {
-      const sleepGoal = results[1].value
-      const sleepRecords = results[2].value
-      if (sleepGoal.minHours !== null && !isAcknowledged('sleep', now)) {
-        const totalsByDate = new Map<string, number>()
-        for (const record of sleepRecords) {
-          if (weekDates.includes(record.sleepDate)) {
-            totalsByDate.set(record.sleepDate, (totalsByDate.get(record.sleepDate) ?? 0) + record.hoursSlept)
-          }
-        }
-        const today = madridUtcDate(now).toISOString().slice(0, 10)
-        const evaluatedDates = weekDates.filter((date) => date <= today)
-        const completedEveryDay = evaluatedDates.every(
-          (date) => (totalsByDate.get(date) ?? 0) >= sleepGoal.minHours!,
-        )
-        if (completedEveryDay) {
-          goals.push(`Sueño: objetivo diario de ${sleepGoal.minHours} h alcanzado hasta hoy`)
-        }
+    for (const [result, date] of [[results[5], previousWeek], [results[0], now]] as const) {
+      if (
+        result.status === 'fulfilled' &&
+        result.value.weekStart === weekKey(date) &&
+        result.value.daysPerWeek !== null &&
+        result.value.remainingDays === 0 &&
+        !isAcknowledged('activity', date)
+      ) {
+        const training = result.value
+        goals.push({
+          message: `Actividad: ${training.completedDays} de ${training.daysPerWeek} días cumplidos`,
+          meta: 'activity',
+          date,
+        })
       }
     }
 
-    if (results[3].status === 'fulfilled' && results[4].status === 'fulfilled') {
-      const hydrationGoal = results[3].value
-      const entries = results[4].value
-      if (hydrationGoal.litersPerDay !== null && !isAcknowledged('water', now)) {
-        const totalsByDate = new Map<string, number>()
-        for (const entry of entries) {
-          if (weekDates.includes(entry.consumedDate)) {
-            totalsByDate.set(entry.consumedDate, (totalsByDate.get(entry.consumedDate) ?? 0) + entry.amountMl)
+    for (const date of weeks) {
+      const weekDates = getWeekDates(date)
+      if (weekDates[6] > evaluationDate) continue
+      if (results[1].status === 'fulfilled' && results[2].status === 'fulfilled') {
+        const sleepGoal = results[1].value
+        const sleepRecords = results[2].value
+        if (sleepGoal.minHours !== null && !isAcknowledged('sleep', date)) {
+          const totalsByDate = new Map<string, number>()
+          for (const record of sleepRecords) {
+            if (weekDates.includes(record.sleepDate)) {
+              totalsByDate.set(record.sleepDate, (totalsByDate.get(record.sleepDate) ?? 0) + record.hoursSlept)
+            }
+          }
+          const completedEveryDay = weekDates.every(
+            (day) => (totalsByDate.get(day) ?? 0) >= sleepGoal.minHours!,
+          )
+          if (completedEveryDay) {
+            goals.push({
+              message: `Sueño: objetivo diario de ${sleepGoal.minHours} h alcanzado durante toda la semana`,
+              meta: 'sleep',
+              date,
+            })
           }
         }
-        const today = madridUtcDate(now).toISOString().slice(0, 10)
-        const evaluatedDates = weekDates.filter((date) => date <= today)
-        const completedEveryDay = evaluatedDates.every(
-          (date) => (totalsByDate.get(date) ?? 0) >= hydrationGoal.litersPerDay! * 1000,
-        )
-        if (completedEveryDay) {
-          goals.push(`Hidratación: objetivo diario de ${hydrationGoal.litersPerDay} litros alcanzado hasta hoy`)
+      }
+
+      if (results[3].status === 'fulfilled' && results[4].status === 'fulfilled') {
+        const hydrationGoal = results[3].value
+        const entries = results[4].value
+        if (hydrationGoal.litersPerDay !== null && !isAcknowledged('water', date)) {
+          const totalsByDate = new Map<string, number>()
+          for (const entry of entries) {
+            if (weekDates.includes(entry.consumedDate)) {
+              totalsByDate.set(entry.consumedDate, (totalsByDate.get(entry.consumedDate) ?? 0) + entry.amountMl)
+            }
+          }
+          const completedEveryDay = weekDates.every(
+            (day) => (totalsByDate.get(day) ?? 0) >= hydrationGoal.litersPerDay! * 1000,
+          )
+          if (completedEveryDay) {
+            goals.push({
+              message: `Hidratación: objetivo diario de ${hydrationGoal.litersPerDay} litros alcanzado durante toda la semana`,
+              meta: 'water',
+              date,
+            })
+          }
         }
       }
     }
 
     const pending = loadPending()
-    setCompleted([...new Set([...pending, ...goals])])
+    const messages = goals.map((goal) => goal.message)
+    setCompleted([...new Set([...pending, ...messages])])
     setLoading(false)
 
     if (results.every((result) => result.status === 'rejected')) {
       setError('No se han podido consultar tus objetivos en este momento.')
     }
 
-    return { goals, allFailed: results.every((result) => result.status === 'rejected') }
+    return { goals, complete: results.every((result) => result.status === 'fulfilled') }
   }
 
   async function openManual() {
     const { goals } = await loadAchievements()
     setOpen(true)
-    const now = new Date()
-    if (goals.length > 0) savePending(goals)
-    if (goals.some((goal) => goal.startsWith('Actividad:'))) acknowledge('activity', now)
-    if (goals.some((goal) => goal.startsWith('Sueño:'))) acknowledge('sleep', now)
-    if (goals.some((goal) => goal.startsWith('Hidratación:'))) acknowledge('water', now)
+    savePending(goals.map((goal) => goal.message))
+    for (const goal of goals) acknowledge(goal.meta, goal.date)
   }
 
   useLayoutEffect(() => {
@@ -267,38 +290,50 @@ export default function WeeklyCongratulations({
     setCompleted(pending)
 
     if (pending.length > 0) setOpen(true)
+    const activityChanged = previousActivityRevision.current !== activityRevision
+    previousActivityRevision.current = activityRevision
 
-    const checkSchedule = () => {
+    const checkSchedule = (force = false) => {
       const now = new Date()
       const scheduleHasPassed = isScheduleRecoveryTime(now)
-      if (!scheduleHasPassed) return
+      if (!scheduleHasPassed && !force) return
 
-      const key = `${USER_ID}:${weekKey(now)}`
+      const key = `${USER_ID}:${isoFromUtcDate(madridUtcDate(now))}`
+      if (!force && localStorage.getItem(RECOVERY_KEY) === key) return
+      if (automaticInFlight.current) {
+        if (force) automaticQueued.current = true
+        return
+      }
+      automaticInFlight.current = true
 
       void (async () => {
-        const { goals, allFailed } = await loadAchievements()
-        if (allFailed) return
-        if (goals.length === 0) {
-          localStorage.setItem(RECOVERY_KEY, key)
-          return
+        try {
+          const { goals, complete } = await loadAchievements()
+          if (complete) {
+            localStorage.setItem(RECOVERY_KEY, key)
+          }
+          if (goals.length === 0) return
+          savePending(goals.map((goal) => goal.message))
+          for (const goal of goals) {
+            acknowledge(goal.meta, goal.date)
+          }
+          setOpen(true)
+        } finally {
+          automaticInFlight.current = false
+          if (automaticQueued.current) {
+            automaticQueued.current = false
+            checkSchedule(true)
+          }
         }
-
-        savePending(goals)
-        for (const goal of goals) {
-          if (goal.startsWith('Actividad:')) acknowledge('activity', now)
-          if (goal.startsWith('Sueño:')) acknowledge('sleep', now)
-          if (goal.startsWith('Hidratación:')) acknowledge('water', now)
-        }
-        setOpen(true)
       })()
     }
 
     if (automaticScheduleCheck) {
-      void checkSchedule()
-      const interval = setInterval(checkSchedule, 30_000)
+      checkSchedule(activityChanged)
+      const interval = setInterval(() => checkSchedule(), 30_000)
       return () => clearInterval(interval)
     }
-  }, [])
+  }, [activityRevision, automaticScheduleCheck])
 
   function close() {
     localStorage.removeItem(PENDING_KEY)

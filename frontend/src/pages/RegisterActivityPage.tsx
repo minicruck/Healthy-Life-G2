@@ -136,7 +136,7 @@ export default function RegisterActivityPage() {
           </span>
         </div>
         <div className="header-context">
-          <WeeklyCongratulations />
+          <WeeklyCongratulations activityRevision={activityRevision} />
           <span>SCRUM &amp; RUN</span>
           <span>E2 · Hábitos saludables</span>
         </div>

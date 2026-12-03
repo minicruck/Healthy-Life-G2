@@ -206,7 +206,7 @@ El contrato completo está en [`docs/hu2-api.md`](../docs/hu2-api.md). `POST /ap
 
 ## HU12 — Felicitación semanal
 
-El banner incluye un icono compacto para consultar manualmente las metas semanales de actividad, sueño e hidratación. Cada consulta vuelve a cargar los datos guardados. Las metas se evalúan sobre la semana natural actual, de lunes a domingo. Una meta de actividad cuenta días distintos dentro de la semana hasta hoy; las metas de sueño e hidratación requieren cumplir el objetivo diario en cada día transcurrido desde el lunes hasta hoy.
+El banner incluye un icono compacto para consultar manualmente las metas semanales de actividad, sueño e hidratación. Cada consulta vuelve a cargar los datos guardados. Una meta de actividad cuenta días distintos de la semana actual hasta hoy; las metas de sueño e hidratación requieren cumplir el objetivo diario los siete días de lunes a domingo. También se recuperan los logros de la semana anterior.
 
 La programación automática puede cambiarse manualmente en `src/components/WeeklyCongratulations.tsx` mediante `WEEKLY_CONGRATULATION_SCHEDULE`:
 
@@ -218,9 +218,9 @@ export const WEEKLY_CONGRATULATION_SCHEDULE = {
 }
 ```
 
-Por defecto se evalúa a las 12:00 de los lunes en **Europe/Madrid**. La comprobación manual o automática evalúa la semana natural actual, de lunes a domingo, y permite recibir la felicitación al cumplir una meta el miércoles o cualquier otro día de esa semana.
+Por defecto la recuperación se inicia a las 12:00 de los lunes en **Europe/Madrid**. Al registrar o modificar una actividad también se comprueba la meta actual, para poder felicitarla durante la semana.
 
-Si la aplicación estaba cerrada o no estaba abierta a esa hora, al volver a entrar comprueba la recuperación desde el lunes a las 12:00 hasta el domingo. Una semana sin logros comprobada con éxito no repite las cinco consultas cada 30 segundos; si todas las consultas fallan, no se marca como revisada y puede reintentarse. Las felicitaciones pendientes se conservan en `localStorage` y no se sustituyen ni desaparecen hasta que el usuario las cierre. Una meta reconocida se registra por meta y semana, evitando duplicados (CA4). El popup combina las metas pendientes existentes con las nuevas sin borrarlas (CA5).
+Si la aplicación estaba cerrada o no estaba abierta a esa hora, al volver a entrar se recuperan los logros disponibles desde el lunes a las 12:00 hasta el domingo. Una comprobación automática completada no repite las consultas cada 30 segundos: se vuelve a revisar al cambiar el día o al modificar una actividad. Si alguna consulta falla, puede reintentarse. Las felicitaciones pendientes se conservan en `localStorage` hasta que el usuario las cierre. Una meta reconocida se registra por meta y semana, evitando duplicados (CA4).
 
 Las pruebas fijan fechas de sistema concretas. Así no depende del día real en el que se ejecuten Vitest o Playwright y las semanas evaluadas siguen siendo reproducibles.
 
