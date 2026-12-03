@@ -197,8 +197,17 @@ export default function HabitStatistics({
     data.activities.length === 0 &&
     data.sleep.length === 0 &&
     data.water.length === 0
-  // La actividad puede tener avance semanal aunque el período no tenga registros.
+  // La actividad mide la semana natural, así que un período puede no tener
+  // avance visible aunque su evolución histórica sí tenga registros. El estado
+  // vacío solo aparece cuando ninguna tarjeta ni su evolución tienen datos.
   const visibleHasProgress = visible.some((habit) => habit.value > 0)
+  const visibleEvolutionHasData =
+    evolution !== null &&
+    visible.some((habit) => {
+      if (habit.key === 'activity') return evolution.activity.points.length > 0
+      if (habit.key === 'sleep') return evolution.sleep.points.length > 0
+      return evolution.water.points.length > 0
+    })
   const visibleRecords = visible.reduce(
     (total, habit) => total + habit.records,
     0,
@@ -339,7 +348,7 @@ export default function HabitStatistics({
                 </div>
               </div>
             </div>
-          ) : !visibleHasProgress ? (
+          ) : !visibleHasProgress && !visibleEvolutionHasData ? (
             <div className="statistics-message statistics-empty">
               <span className="statistics-empty-mark" aria-hidden="true">
                 —

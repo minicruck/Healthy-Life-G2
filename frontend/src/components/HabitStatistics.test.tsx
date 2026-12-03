@@ -248,6 +248,39 @@ describe('Estadísticas y evolución', () => {
     expect(screen.queryByText('0 %')).not.toBeInTheDocument()
   })
 
+  it('muestra la evolución cuando el período no tiene avance pero el histórico sí', async () => {
+    const user = userEvent.setup()
+    // Actividad la semana pasada y nada esta semana: el cumplimiento semanal
+    // está a 0, pero la evolución de los últimos 30 días tiene registros.
+    mockStatistics({
+      activities: [{ ...activity, activityDate: '2026-09-21' }],
+      sleep: [],
+      water: [],
+    })
+    render(<RegisterActivityPage />)
+    await openStatistics(user)
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'No hay datos en este período',
+      }),
+    ).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'Últimos 30 días' }))
+    expect(
+      screen.queryByRole('heading', { name: 'No hay datos en este período' }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByTestId('evolution-chart-activity')).toBeVisible()
+    expect(screen.getByTestId('evolution-metric-activity')).toHaveTextContent(
+      '1 día activos',
+    )
+    // La tarjeta sigue comparando la semana natural, no el período.
+    expect(screen.getByText('0 días de 4 días')).toBeVisible()
+    expect(
+      screen.getByText('0 registros en las tarjetas visibles'),
+    ).toBeVisible()
+  })
+
   it('avisa cuando el período filtrado no tiene registros y permite ampliarlo', async () => {
     const user = userEvent.setup()
     mockStatistics({
