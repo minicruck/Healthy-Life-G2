@@ -17,6 +17,7 @@ import {
   insertWater,
   listActivities,
   listSleep,
+  listSleepTrainingDays,
   listSleepQuality,
   listWater,
   findSleep,
@@ -251,6 +252,16 @@ export function createApp({ db, demoUserId, corsOrigin }: AppConfig) {
   // Auxiliar: registros del usuario configurado, del más reciente al más antiguo.
   app.get("/api/sleep", (_req, res) => {
     res.json(listSleep(db, demoUserId).map(sleepToApi));
+  });
+
+  app.get("/api/sleep-training", (_req, res) => {
+    res.json(
+      listSleepTrainingDays(db, demoUserId).map((day) => ({
+        fecha: day.date,
+        horasSueno: day.sleep_hours,
+        entrenamiento: day.has_training === 1,
+      })),
+    );
   });
 
   // PATCH usa los tres campos editables completos; nunca cambia id, usuario ni createdAt.

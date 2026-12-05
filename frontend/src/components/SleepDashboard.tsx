@@ -21,6 +21,7 @@ import {
 } from '../lib/sleepStatistics'
 import SleepStatsCards from './SleepStatsCards'
 import SleepRecordsTable from './SleepRecordsTable'
+import SleepTrainingSection from './SleepTrainingSection'
 import './SleepDashboard.css'
 
 const SleepEvolutionChart = lazy(() => import('./SleepEvolutionChart'))
@@ -148,6 +149,12 @@ export default function SleepDashboard({
                   : ''}
             </p>
           </div>
+          <SleepTrainingSection
+            active={active}
+            revision={revision + editRevision}
+            period={period}
+            today={today}
+          />
 
           <p
             className="sleep-edit-confirmation"

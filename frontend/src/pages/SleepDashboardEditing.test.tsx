@@ -13,6 +13,14 @@ import type { SleepRecord } from '../types/sleep'
 
 vi.mock('../components/SleepEvolutionChart', () => ({ default: () => null }))
 vi.mock('../components/SleepDailyChart', () => ({ default: () => null }))
+vi.mock('../hooks/useSleepTrainingDays', () => ({
+  useSleepTrainingDays: () => ({
+    days: [],
+    loading: false,
+    error: null,
+    retry: vi.fn(),
+  }),
+}))
 const fetchMock = vi.fn<typeof fetch>()
 const original: SleepRecord = {
   id: 2,
