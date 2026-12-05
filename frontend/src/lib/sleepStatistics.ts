@@ -42,7 +42,7 @@ function compareChronologically(left: SleepRecord, right: SleepRecord): number {
 }
 
 /** At most 29 calendar steps: no timestamps, daylight-saving changes or year 0. */
-function subtractCalendarDays(date: string, days: number): string {
+export function subtractCalendarDays(date: string, days: number): string {
   let [year, month, day] = date.split('-').map(Number)
 
   for (let remaining = days; remaining > 0; remaining -= 1) {
