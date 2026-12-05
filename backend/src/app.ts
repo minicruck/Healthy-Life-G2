@@ -115,11 +115,15 @@ export function createApp({ db, demoUserId, corsOrigin }: AppConfig) {
   });
 
   // HU8 — Objetivo de días distintos con actividad en la semana actual de Madrid.
-  function trainingGoalSummary() {
+  // HU8/HU12 — Objetivo de días distintos. Sin date evalúa la semana actual;
+  // con date evalúa completa la semana natural que contiene esa fecha.
+  function trainingGoalSummary(checkDate?: string) {
     const today = getMadridToday();
-    const { weekStart, weekEnd } = getTrainingWeek(today);
+    const evaluationDate = checkDate ?? today;
+    const { weekStart, weekEnd } = getTrainingWeek(evaluationDate);
     const goal = findTrainingGoal(db, demoUserId);
-    const completedDays = countTrainingDays(db, demoUserId, weekStart, today);
+    const completedThrough = checkDate ? evaluationDate : today;
+    const completedDays = countTrainingDays(db, demoUserId, weekStart, completedThrough);
     return {
       daysPerWeek: goal?.days_per_week ?? null,
       completedDays,
@@ -131,8 +135,13 @@ export function createApp({ db, demoUserId, corsOrigin }: AppConfig) {
     };
   }
 
-  app.get("/api/training-goal", (_req, res) => {
-    res.json(trainingGoalSummary());
+  app.get("/api/training-goal", (req, res) => {
+    const checkDate = typeof req.query.date === "string" ? req.query.date : undefined;
+    if (checkDate !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(checkDate)) {
+      res.status(400).json(errorBody("VALIDATION_ERROR", "La fecha de evaluación no es válida."));
+      return;
+    }
+    res.json(trainingGoalSummary(checkDate));
   });
 
   app.put("/api/training-goal", (req, res) => {

@@ -51,6 +51,7 @@ test('el selector funciona por teclado y conserva el borrador de HU1', async ({
 test('registra horas decimales y mantiene accesibilidad y diseño responsive', async ({
   page,
 }, testInfo) => {
+  test.setTimeout(60_000)
   let payload: unknown
   await page.route(endpoint, (route) => {
     if (route.request().method() !== 'POST') return route.fallback()

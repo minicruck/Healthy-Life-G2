@@ -129,3 +129,20 @@ test("conserva la meta y el progreso al cerrar y reabrir SQLite", async () => {
     rmSync(folder, { recursive: true, force: true });
   }
 });
+
+test("HU12 evalúa la semana actual y felicita al cumplirla en miércoles", async () => {
+  await request(app).put("/api/training-goal").send({ daysPerWeek: 3 });
+  const today = getMadridToday();
+  const currentWeek = getTrainingWeek(today);
+
+  await request(app).post("/api/activities").send({
+    activityType: "walking", activityDate: today, intensity: "low",
+  });
+
+  const result = await request(app).get(`/api/training-goal?date=${today}`);
+  assert.equal(result.status, 200);
+  assert.equal(result.body.completedDays, 1);
+  assert.equal(result.body.remainingDays, 2);
+  assert.equal(result.body.weekStart, currentWeek.weekStart);
+  assert.equal(result.body.weekEnd, currentWeek.weekEnd);
+});

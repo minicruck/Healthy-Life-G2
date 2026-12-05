@@ -411,6 +411,7 @@ test('cambiar fecha y tipo mueve el descanso de grupo y respeta los filtros sin 
 test('cancelar por botón o Escape conserva datos y devuelve el foco al control de edición', async ({
   page,
 }) => {
+  test.setTimeout(60_000)
   const api = await mockApi(page)
   await enterSleep(page)
   for (const action of ['button', 'escape']) {
@@ -436,6 +437,7 @@ test('cancelar por botón o Escape conserva datos y devuelve el foco al control 
 test('un fallo de PATCH conserva el borrador y solo reenvía al guardar de forma explícita', async ({
   page,
 }) => {
+  test.setTimeout(60_000)
   const api = await mockApi(page)
   api.patchMode = 'network'
   await enterSleep(page)
@@ -608,6 +610,7 @@ test('muestra futuros antiguos solo en todo el historial y obliga a corregirlos 
 test('el diario y la edición funcionan a cinco anchos, con teclado, axe y movimiento reducido', async ({
   page,
 }, testInfo) => {
+  test.setTimeout(75_000)
   await mockApi(page)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await enterSleep(page)

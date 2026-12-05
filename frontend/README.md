@@ -204,6 +204,27 @@ La misma aplicación permite alternar entre actividad física, sueño y agua sin
 
 El contrato completo está en [`docs/hu2-api.md`](../docs/hu2-api.md). `POST /api/sleep` registra y `GET /api/sleep` consulta los datos del mismo usuario configurado en el backend. No se envía `userId`.
 
+## HU12 — Felicitación semanal
+
+El banner incluye un icono compacto para consultar manualmente las metas semanales de actividad, sueño e hidratación. Cada consulta vuelve a cargar los datos guardados. Una meta de actividad cuenta días distintos de la semana actual hasta hoy; las metas de sueño e hidratación requieren cumplir el objetivo diario los siete días de lunes a domingo. También se recuperan los logros de la semana anterior.
+
+La programación automática puede cambiarse manualmente en `src/components/WeeklyCongratulations.tsx` mediante `WEEKLY_CONGRATULATION_SCHEDULE`:
+
+```typescript
+export const WEEKLY_CONGRATULATION_SCHEDULE = {
+  dayOfWeek: 1,
+  hour: 12,
+  minute: 0,
+}
+```
+
+Por defecto la recuperación se inicia a las 12:00 de los lunes en **Europe/Madrid**. Al registrar o modificar una actividad también se comprueba la meta actual, para poder felicitarla durante la semana.
+
+Si la aplicación estaba cerrada o no estaba abierta a esa hora, al volver a entrar se recuperan los logros disponibles desde el lunes a las 12:00 hasta el domingo. Una comprobación automática completada no repite las consultas cada 30 segundos: se vuelve a revisar al cambiar el día o al modificar una actividad. Si alguna consulta falla, puede reintentarse. Las felicitaciones pendientes se conservan en `localStorage` hasta que el usuario las cierre. Una meta reconocida se registra por meta y semana, evitando duplicados (CA4).
+
+Las pruebas fijan fechas de sistema concretas. Así no depende del día real en el que se ejecuten Vitest o Playwright y las semanas evaluadas siguen siendo reproducibles.
+
+## Organización de HU2
 ## HU3 — Registrar consumo diario de agua (SCRUM-3)
 
 El contrato completo está en [`docs/hu3-api.md`](../docs/hu3-api.md). El formulario utiliza `POST /api/water` para añadir un consumo; la sección de historial consulta `GET /api/water` y muestra cada registro en una lista sencilla por fecha y cantidad. El total diario se consulta en `GET /api/water/today`.
