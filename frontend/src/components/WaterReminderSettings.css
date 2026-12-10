@@ -1,0 +1,45 @@
+.water-settings-stack {
+  display: grid;
+  align-content: start;
+  gap: 24px;
+  min-width: 0;
+}
+
+.water-reminder-panel {
+  min-width: 0;
+}
+
+.water-reminder-panel .goal-status {
+  margin: 18px 0;
+}
+
+.water-reminder-panel .form-field select {
+  width: 100%;
+}
+
+.water-reminder-panel .form-actions {
+  margin-top: 20px;
+}
+
+.water-reminder-panel .form-actions button {
+  min-height: 44px;
+}
+
+.water-reminder-panel #water-reminders-heading {
+  scroll-margin-top: 24px;
+}
+
+@media (max-width: 600px) {
+  .water-settings-stack {
+    gap: 18px;
+  }
+}
+
+.workspace-water .introduction .section-shortcut + .section-shortcut {
+  margin-left: 8px;
+}
+@media (max-width: 600px) {
+  .workspace-water .introduction .section-shortcut + .section-shortcut {
+    margin-left: 0;
+  }
+}

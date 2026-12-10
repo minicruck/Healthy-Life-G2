@@ -12,6 +12,8 @@ import SleepGoalForm from '../components/SleepGoalForm'
 import SleepQualityForm from '../components/SleepQualityForm'
 import SleepGoalNotice from '../components/SleepGoalNotice'
 import WeeklyCongratulations from '../components/WeeklyCongratulations'
+import WaterReminderSettings from '../components/WaterReminderSettings'
+import { useWaterReminders } from '../hooks/useWaterReminders'
 
 type Habit =
   | 'activity'
@@ -94,6 +96,7 @@ const followUp: Habit[] = ['training-goal', 'sleep-goal', 'sleep-quality']
 const analysis: Habit[] = ['statistics']
 
 export default function RegisterActivityPage() {
+  const waterReminders = useWaterReminders()
   const [selectedHabit, setSelectedHabit] = useState<Habit>('activity')
   const isActivity = selectedHabit === 'activity'
   const isSleep = selectedHabit === 'sleep'
@@ -211,9 +214,14 @@ export default function RegisterActivityPage() {
             </a>
           )}
           {isWater && (
-            <a className="section-shortcut" href="#hydration-goal">
-              Ajustar mi meta diaria <span aria-hidden="true">↓</span>
-            </a>
+            <>
+              <a className="section-shortcut" href="#hydration-goal">
+                Ajustar mi meta diaria <span aria-hidden="true">↓</span>
+              </a>
+              <a className="section-shortcut" href="#water-reminders-heading">
+                Ajustes de notificaciones <span aria-hidden="true">↓</span>
+              </a>
+            </>
           )}
           {isActivity && <MovementIllustration />}
         </section>
@@ -268,7 +276,10 @@ export default function RegisterActivityPage() {
           {isWater && (
             <div className="water-hydration-stack">
               <WaterForm active={isWater} />
-              <HydrationGoalForm />
+              <div className="water-settings-stack">
+                <HydrationGoalForm />
+                <WaterReminderSettings reminders={waterReminders} />
+              </div>
             </div>
           )}
         </div>
