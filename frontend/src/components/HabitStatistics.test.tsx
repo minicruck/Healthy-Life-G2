@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import RegisterActivityPage from '../pages/RegisterActivityPage'
@@ -126,6 +126,66 @@ async function openStatistics(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('Estadísticas y evolución', () => {
+  it('descarga un CSV para el mes seleccionado', async () => {
+    const user = userEvent.setup()
+    mockStatistics()
+    render(<RegisterActivityPage />)
+
+    await openStatistics(user)
+    await screen.findByText('1 día de 4 días')
+
+    const createObjectURL = vi.fn(() => 'blob:monthly-report')
+    const originalCreateObjectURL = Object.getOwnPropertyDescriptor(
+      URL,
+      'createObjectURL',
+    )
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      value: createObjectURL,
+    })
+    let downloadName = ''
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(function (this: HTMLAnchorElement) {
+        downloadName = this.download
+      })
+
+    try {
+      await user.click(
+        screen.getByRole('button', { name: 'Exportar reporte CSV' }),
+      )
+      expect(createObjectURL).toHaveBeenCalledOnce()
+      expect(downloadName).toBe('healthy-life-2026-10.csv')
+      expect(screen.getByText('Reporte mensual descargado.')).toBeVisible()
+    } finally {
+      click.mockRestore()
+      if (originalCreateObjectURL) {
+        Object.defineProperty(URL, 'createObjectURL', originalCreateObjectURL)
+      } else {
+        Reflect.deleteProperty(URL, 'createObjectURL')
+      }
+    }
+  })
+
+  it('avisa cuando el mes seleccionado no tiene registros', async () => {
+    const user = userEvent.setup()
+    mockStatistics()
+    render(<RegisterActivityPage />)
+
+    await openStatistics(user)
+    await screen.findByText('1 día de 4 días')
+    fireEvent.change(screen.getByLabelText('Mes del reporte'), {
+      target: { value: '2026-09' },
+    })
+    await user.click(
+      screen.getByRole('button', { name: 'Exportar reporte CSV' }),
+    )
+
+    expect(
+      screen.getByText('No hay datos disponibles para el mes seleccionado.'),
+    ).toBeVisible()
+  })
+
   it('muestra un diagrama por hábito con el avance del día frente a cada objetivo', async () => {
     const user = userEvent.setup()
     mockStatistics()

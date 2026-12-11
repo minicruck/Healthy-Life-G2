@@ -18,6 +18,7 @@ import {
   type HabitProgress,
   type StatisticsPeriod,
 } from '../lib/habitStatistics'
+import { buildMonthlyHealthReport } from '../lib/monthlyHealthReport'
 import HabitEvolutionSection from './HabitEvolutionSection'
 import './HabitStatistics.css'
 
@@ -83,6 +84,11 @@ const habitFilters: { value: HabitKey | 'all'; label: string }[] = [
   { value: 'sleep', label: 'Sueño' },
   { value: 'water', label: 'Agua' },
 ]
+
+function currentMonth(): string {
+  const now = new Date()
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+}
 
 type HabitCardProps = {
   progress: HabitProgress
@@ -177,7 +183,30 @@ export default function HabitStatistics({
   const today = useSleepToday(active)
   const [period, setPeriod] = useState<StatisticsPeriod>('today')
   const [habitFilter, setHabitFilter] = useState<HabitKey | 'all'>('all')
+  const [reportMonth, setReportMonth] = useState(currentMonth)
+  const [reportMessage, setReportMessage] = useState('')
   const { data, loading, error, retry } = useHabitStatistics(active)
+
+  function exportMonthlyReport() {
+    if (!data) return
+
+    const report = buildMonthlyHealthReport(data, reportMonth)
+    if (report === null) {
+      setReportMessage('No hay datos disponibles para el mes seleccionado.')
+      return
+    }
+
+    const file = new Blob([`\uFEFF${report}`], {
+      type: 'text/csv;charset=utf-8',
+    })
+    const url = URL.createObjectURL(file)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `healthy-life-${reportMonth}.csv`
+    link.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    setReportMessage('Reporte mensual descargado.')
+  }
 
   const summary = useMemo(
     () => (data ? summarizeHabitProgress({ ...data, today, period }) : null),
@@ -231,6 +260,30 @@ export default function HabitStatistics({
                 definido en las ventanas de objetivos.
               </p>
             </div>
+          </div>
+
+          <div className="statistics-export">
+            <label htmlFor="statistics-report-month">Mes del reporte</label>
+            <input
+              id="statistics-report-month"
+              type="month"
+              value={reportMonth}
+              onChange={(event) => {
+                setReportMonth(event.target.value)
+                setReportMessage('')
+              }}
+            />
+            <button
+              type="button"
+              className="secondary-button"
+              disabled={!data || loading || Boolean(error) || !reportMonth}
+              onClick={exportMonthlyReport}
+            >
+              Exportar reporte CSV
+            </button>
+            <p role="status" aria-live="polite">
+              {reportMessage}
+            </p>
           </div>
 
           <div className="statistics-filters">
