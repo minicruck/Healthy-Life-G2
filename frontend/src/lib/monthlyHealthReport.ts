@@ -107,13 +107,13 @@ export function buildMonthlyHealthReport(
     ['Horas de sueño', reportNumber(totalSleepHours)],
     [
       'Promedio de sueño por registro (h)',
-      reportNumber(sleep.length ? totalSleepHours / sleep.length : 0),
+      sleep.length ? reportNumber(totalSleepHours / sleep.length) : 'Sin datos',
     ],
     ['Registros de agua', water.length],
     ['Consumo de agua (l)', reportNumber(totalWaterMl / 1000)],
     [
       'Promedio diario de agua en días registrados (l)',
-      reportNumber(waterDays ? totalWaterMl / 1000 / waterDays : 0),
+      waterDays ? reportNumber(totalWaterMl / 1000 / waterDays) : 'Sin datos',
     ],
     [],
     ['Registros detallados'],

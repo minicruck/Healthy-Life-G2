@@ -80,6 +80,18 @@ describe('monthly health report', () => {
     ).toBeNull()
   })
 
+  it('uses Sin datos for averages without monthly sleep or water entries', () => {
+    const report = buildMonthlyHealthReport(
+      { activities, sleep: [], water: [] },
+      '2026-10',
+    )
+
+    expect(report).toContain('Promedio de sueño por registro (h),Sin datos')
+    expect(report).toContain(
+      'Promedio diario de agua en días registrados (l),Sin datos',
+    )
+  })
+
   it('rejects invalid month values', () => {
     expect(() =>
       buildMonthlyHealthReport({ activities, sleep, water }, '2026-13'),

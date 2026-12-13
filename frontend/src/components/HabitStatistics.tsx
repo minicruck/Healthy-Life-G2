@@ -85,11 +85,6 @@ const habitFilters: { value: HabitKey | 'all'; label: string }[] = [
   { value: 'water', label: 'Agua' },
 ]
 
-function currentMonth(): string {
-  const now = new Date()
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
-}
-
 type HabitCardProps = {
   progress: HabitProgress
   periodLabel: string
@@ -183,29 +178,35 @@ export default function HabitStatistics({
   const today = useSleepToday(active)
   const [period, setPeriod] = useState<StatisticsPeriod>('today')
   const [habitFilter, setHabitFilter] = useState<HabitKey | 'all'>('all')
-  const [reportMonth, setReportMonth] = useState(currentMonth)
+  const [reportMonth, setReportMonth] = useState(today.slice(0, 7))
   const [reportMessage, setReportMessage] = useState('')
   const { data, loading, error, retry } = useHabitStatistics(active)
 
   function exportMonthlyReport() {
     if (!data) return
 
-    const report = buildMonthlyHealthReport(data, reportMonth)
-    if (report === null) {
-      setReportMessage('No hay datos disponibles para el mes seleccionado.')
-      return
-    }
+    try {
+      const report = buildMonthlyHealthReport(data, reportMonth)
+      if (report === null) {
+        setReportMessage('No hay datos disponibles para el mes seleccionado.')
+        return
+      }
 
-    const file = new Blob([`\uFEFF${report}`], {
-      type: 'text/csv;charset=utf-8',
-    })
-    const url = URL.createObjectURL(file)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `healthy-life-${reportMonth}.csv`
-    link.click()
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-    setReportMessage('Reporte mensual descargado.')
+      const file = new Blob([`\uFEFF${report}`], {
+        type: 'text/csv;charset=utf-8',
+      })
+      const url = URL.createObjectURL(file)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `healthy-life-${reportMonth}.csv`
+      link.click()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+      setReportMessage('Reporte mensual descargado.')
+    } catch {
+      setReportMessage(
+        'No se ha podido generar o descargar el reporte. Inténtalo de nuevo.',
+      )
+    }
   }
 
   const summary = useMemo(

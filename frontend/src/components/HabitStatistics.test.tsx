@@ -186,6 +186,43 @@ describe('Estadísticas y evolución', () => {
     ).toBeVisible()
   })
 
+  it('informa si falla la creación o descarga del archivo', async () => {
+    const user = userEvent.setup()
+    mockStatistics()
+    render(<RegisterActivityPage />)
+
+    await openStatistics(user)
+    await screen.findByText('1 día de 4 días')
+
+    const originalCreateObjectURL = Object.getOwnPropertyDescriptor(
+      URL,
+      'createObjectURL',
+    )
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      value: () => {
+        throw new Error('Blob URL unavailable')
+      },
+    })
+
+    try {
+      await user.click(
+        screen.getByRole('button', { name: 'Exportar reporte CSV' }),
+      )
+      expect(
+        screen.getByText(
+          'No se ha podido generar o descargar el reporte. Inténtalo de nuevo.',
+        ),
+      ).toBeVisible()
+    } finally {
+      if (originalCreateObjectURL) {
+        Object.defineProperty(URL, 'createObjectURL', originalCreateObjectURL)
+      } else {
+        Reflect.deleteProperty(URL, 'createObjectURL')
+      }
+    }
+  })
+
   it('muestra un diagrama por hábito con el avance del día frente a cada objetivo', async () => {
     const user = userEvent.setup()
     mockStatistics()
