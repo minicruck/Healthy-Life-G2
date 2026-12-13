@@ -18,10 +18,11 @@ La aplicación permite registrar actividades físicas, sueño y agua, consultar 
 | HU10 | Configurar un objetivo mínimo de sueño y mostrar avisos de cumplimiento |
 | HU11 | Registrar una valoración de calidad del sueño de 1 a 5 con comentario opcional |
 | HU12 | Recibir felicitaciones por metas semanales cumplidas |
+| HU13 | Activar recordatorios periódicos para beber agua ([uso y permisos](docs/hu13-notifications.md)) |
 
 Las funcionalidades terminadas del **Sprint 2** son HU3, HU6, HU8, HU9, HU10 y HU11. HU1 y HU2 ya estaban completas al finalizar el Sprint 1.
 
-La navegación agrupa los registros de actividad, sueño y agua y los accesos a los objetivos y la calidad del sueño. **Ver historial** abre las actividades desde la cabecera del registro. **Ver estadísticas e historial** lleva al seguimiento del sueño. En **Agua** se puede registrar un consumo y ajustar la meta diaria en la misma pantalla.
+La navegación agrupa los registros de actividad, sueño y agua y los accesos a los objetivos y la calidad del sueño. **Ver historial** abre las actividades desde la cabecera del registro. **Ver estadísticas e historial** lleva al seguimiento del sueño. En **Agua** se puede registrar un consumo, ajustar la meta diaria y configurar los recordatorios del navegador en la misma pantalla.
 
 ## Tecnologías y estructura
 
