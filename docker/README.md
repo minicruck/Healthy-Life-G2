@@ -1,6 +1,6 @@
-# HU1 — Despliegue con Docker
+# Healthy Life · Despliegue con Docker
 
-Configuración del módulo E2 de Healthy Life (Scrum & Run) sobre los directorios `frontend/` y `backend/` existentes. **No se modifica el código de Ahmed ni el de Álvaro.**
+Configuración del módulo E2 de Healthy Life (Scrum & Run) sobre los directorios `frontend/` y `backend/` existentes.
 
 ## Requisito
 
@@ -19,11 +19,11 @@ Espera a que `backend` aparezca como `healthy`. Abre la interfaz en **http://loc
 
 La primera ejecución descarga imágenes e instala dependencias. Las siguientes suelen ser más rápidas.
 
-## Comprobación real de HU1
+## Comprobación del registro y la intensidad (HU1 y HU4)
 
 1. Comprueba el estado de la API: abre http://localhost:3001/api/health y confirma `{"status":"ok"}`.
-2. Entra en http://localhost:5173, rellena tipo de actividad y fecha; añade observaciones si quieres y pulsa **Guardar actividad**. Debería mostrar confirmación después de recibir la respuesta `201` del backend.
-3. Abre http://localhost:3001/api/activities para verificar que aparece la actividad guardada. No hay mocks: el backend la almacena en SQLite.
+2. Entra en http://localhost:5173, selecciona tipo, fecha e intensidad. Añade observaciones si quieres y pulsa **Guardar actividad**. Debería mostrar confirmación después de recibir la respuesta `201` del backend.
+3. Abre http://localhost:3001/api/activities para verificar que aparece la actividad guardada con la intensidad elegida. El backend la almacena en SQLite.
 4. Reinicia **solo** el backend con `docker compose restart backend`.
 5. Vuelve a abrir http://localhost:3001/api/activities: la actividad anterior debe continuar, porque SQLite está en el volumen `healthy_life_db`.
 
@@ -33,7 +33,7 @@ Como verificación automática adicional, si tienes Node.js local instalado, eje
 node docker/smoke-test.mjs
 ```
 
-El script comprueba salud, creación `201` y lectura posterior de la actividad. No verifica por sí solo la persistencia tras un reinicio; para eso sigue los pasos 4 y 5.
+El script comprueba el estado del servicio, la creación `201` y la lectura posterior de la actividad con intensidad `moderate`. No verifica por sí solo la persistencia tras un reinicio; para eso sigue los pasos 4 y 5.
 
 ## Operaciones habituales
 
@@ -53,7 +53,7 @@ docker compose up -d
 ## Diseño de la solución
 
 - **Frontend:** se compila con Node.js 24 y lo sirve Nginx en el puerto local `5173`. En la compilación se configura `VITE_API_BASE_URL=http://localhost:3001`.
-- **Backend:** se ejecuta con Node.js 24 y el comando `npm start` de Álvaro, en `3001`. Se mantiene `CORS_ORIGIN=http://localhost:5173`.
+- **Backend:** se ejecuta con Node.js 24 y el comando `npm start` en `3001`. Se mantiene `CORS_ORIGIN=http://localhost:5173`.
 - **SQLite:** la ruta `DB_PATH=/app/data/healthy-life-e2.db` está dentro del volumen Docker `healthy_life_db`.
 - Los puertos están limitados a `127.0.0.1` para esta demostración local. Para acceso externo o despliegue en servidores hay que revisar host, HTTPS, CORS y URL pública de la API; esta configuración no es un servicio público de producción.
 
