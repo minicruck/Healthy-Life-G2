@@ -8,9 +8,11 @@ La aplicación permite registrar actividades físicas, sueño y agua, consultar 
 
 | Historia | Función |
 | --- | --- |
-| HU1 | Registrar una actividad física con tipo, fecha y observaciones |
+| HU1 | Registrar una actividad física con tipo, fecha, intensidad y observaciones opcionales |
 | HU2 | Registrar y editar descansos, consultar el historial y las estadísticas de sueño |
 | HU3 | Registrar consumos de agua y consultar el total diario |
+| HU4 | Elegir intensidad baja, moderada o alta y consultarla en el historial |
+| HU5 | Consultar las estadísticas de los hábitos y su evolución por periodo |
 | HU6 | Consultar el historial de actividades físicas, ordenado por fecha |
 | HU7 | Corregir o eliminar una actividad desde el historial y actualizar el progreso semanal |
 | HU8 | Fijar un objetivo de entrenamiento de 1 a 7 días por semana y consultar el progreso |
@@ -19,10 +21,20 @@ La aplicación permite registrar actividades físicas, sueño y agua, consultar 
 | HU11 | Registrar una valoración de calidad del sueño de 1 a 5 con comentario opcional |
 | HU12 | Recibir felicitaciones por metas semanales cumplidas |
 | HU13 | Activar recordatorios periódicos para beber agua ([uso y permisos](docs/hu13-notifications.md)) |
+| HU14 | Comparar el descanso y la actividad por día con una gráfica de sueño y entrenamiento |
+| HU15 | Descargar un informe mensual en CSV a partir de las estadísticas |
 
 Las funcionalidades terminadas del **Sprint 2** son HU3, HU6, HU8, HU9, HU10 y HU11. HU1 y HU2 ya estaban completas al finalizar el Sprint 1.
 
 La navegación agrupa los registros de actividad, sueño y agua y los accesos a los objetivos y la calidad del sueño. **Ver historial** abre las actividades desde la cabecera del registro. **Ver estadísticas e historial** lleva al seguimiento del sueño. En **Agua** se puede registrar un consumo, ajustar la meta diaria y configurar los recordatorios del navegador en la misma pantalla.
+
+### Recorrido de la demo
+
+1. En Actividad, registra un entrenamiento con fecha e intensidad. Abre el historial, corrige el registro y comprueba el cambio. Para probar el borrado utiliza un registro de prueba.
+2. Fija un objetivo de días de entrenamiento, anota un descanso y registra un consumo de agua. Consulta el progreso de cada objetivo. Los recordatorios de agua necesitan permiso del navegador.
+3. En Sueño, compara dos días con distinto nivel de actividad. La gráfica permite comparar los registros de sueño y entrenamiento del usuario.
+4. Abre las estadísticas, selecciona un mes con registros y pulsa **Exportar reporte CSV**. El navegador genera el archivo `healthy-life-AAAA-MM.csv`.
+5. Consulta los logros desde la cabecera. La felicitación depende del objetivo configurado y de los registros reales de la semana.
 
 ## Tecnologías y estructura
 
@@ -81,12 +93,15 @@ Las rutas actuales emplean el usuario de demostración configurado en `DEMO_USER
 | PATCH / DELETE | `/api/activities/:id` | Editar o eliminar una actividad del usuario configurado |
 | GET / POST | `/api/sleep` | Historial y alta de descansos |
 | PATCH | `/api/sleep/:id` | Edición de un descanso |
+| GET | `/api/sleep-training` | Datos diarios para comparar descanso y entrenamiento |
 | GET / POST | `/api/water` | Historial y alta de consumos |
 | GET | `/api/water/today` | Consumo del día |
 | GET / PUT | `/api/hydration-goal` | Meta diaria de agua |
 | GET / PUT | `/api/training-goal` | Objetivo y progreso semanal de entrenamiento |
 | GET / PUT | `/api/sleep-goal` | Objetivo mínimo de sueño y comprobación de cumplimiento |
 | GET / POST | `/api/sleep-quality` | Valoraciones de la calidad del sueño |
+
+Al crear una actividad se debe enviar `intensity` con uno de los valores `low`, `moderate` o `high`. La validación rechaza una intensidad vacía. Las estadísticas y el informe CSV se calculan en el navegador a partir de los registros obtenidos de la API.
 
 Más información en los contratos de [HU1](docs/hu1-api.md), [HU4](docs/hu4-api.md), [HU2](docs/hu2-api.md), [HU3](docs/hu3-api.md), [HU7](docs/hu7-api.md), [HU8](docs/hu8-api.md), [HU9](docs/hu9-api.md), [HU10](docs/hu10-api.md) y [HU11](docs/sleep-quality-api.md). El historial de HU6 utiliza `GET /api/activities`.
 
@@ -107,7 +122,7 @@ npm test
 npm run build
 ```
 
-Las pruebas de navegador requieren instalar los navegadores de Playwright y ejecutar `npm run test:e2e` desde `frontend/`. El script `docker/smoke-test.mjs` permite una comprobación básica de HU1 con los contenedores arrancados; no sustituye la revisión manual de todas las historias.
+Las pruebas de navegador requieren instalar los navegadores de Playwright y ejecutar `npm run test:e2e` desde `frontend/`. Con los contenedores arrancados, ejecuta `node docker/smoke-test.mjs` desde la raíz para comprobar el estado de la API, el alta de una actividad con intensidad moderada y su lectura inmediata. Queda una actividad identificada por `docker-smoke-` en la base de datos de la demo.
 
 También existe un workflow de GitHub Actions que comprueba TypeScript, pruebas unitarias y compilación en las Pull Requests. Una PR no debe darse por revisada únicamente porque los checks sean correctos.
 
