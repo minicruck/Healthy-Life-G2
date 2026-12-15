@@ -597,21 +597,17 @@ textarea:disabled {
 }
 @keyframes form-enter {
   from {
-    opacity: 0;
     transform: translateY(7px);
   }
   to {
-    opacity: 1;
     transform: translateY(0);
   }
 }
 @keyframes feedback-enter {
   from {
-    opacity: 0;
     transform: translateY(3px);
   }
   to {
-    opacity: 1;
     transform: translateY(0);
   }
 }
